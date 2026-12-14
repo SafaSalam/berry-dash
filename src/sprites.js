@@ -171,7 +171,7 @@ export const POWERS = {
   ],
 };
 export const POWER_PALETTE = {
-  B: '#ffffff', S: '#7fc8f0', W: '#ffffff', M: '#ff6f9a', Y: '#ffc93c', F: '#c9b8ff',
+  B: '#e58bb0', S: '#7fc8f0', W: '#ffffff', M: '#ff6f9a', Y: '#ffc93c', F: '#c9b8ff',
 };
 // Short names for the HUD badges.
 export const POWER_LABEL = { shield: 'Shield', magnet: 'Magnet', double: 'x2 points', feather: 'Double hop' };
