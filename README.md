@@ -14,6 +14,8 @@ mushrooms and flowering cacti in the pastel **Strawberry Milk** world.
 | Mute | M, or the speaker button |
 | Sticker album | A, or the button on the title screen |
 | Leaderboard | L |
+| Skin shop | K |
+| Race friends | R (on the hosted link) |
 | Change your name | N |
 
 Berry has three hearts. Bumping into something costs one heart and makes her
@@ -32,6 +34,40 @@ duck under them.
 
 Sticker cards float by now and then: hop to grab them. There are 12 to
 collect (common, rare and legendary), and your album is saved in the browser.
+
+### Getting harder
+
+Every 1600 px (about 400 points) a **LEVEL** banner pops up. The top speed is
+higher and gaps get tighter each level, and new obstacles join in: low bees
+from level 2 (no ducking under those), bouncing jellies from level 3 (run under
+them at the top of a bounce) and triple cacti from level 4.
+
+### Day and night
+
+The sky turns over as you run: the sun sets behind the hills, a crescent moon
+rises, stars come out and shooting stars streak by, then dawn comes back.
+
+### Skins
+
+Coins from every run go into your wallet. Spend them in the skin shop on
+Sprout, Bun, Twinkle or Mint; the Golden skin unlocks with the Golden Berry
+sticker.
+
+### Playing with friends (hosted link)
+
+- **Shared leaderboard**: updates live while it's open. After each run the game
+  says whether your score was saved; a score that couldn't be sent is sent on
+  your next visit.
+- **Your progress follows you**: coins, skins, stickers and best score are
+  saved privately under your account, so they're there on your other devices.
+- **Ghosts**: everyone with the game open shows up as a see-through, named Berry
+  while they play.
+- **Races**: open *Race friends*, say you're in, and anyone who's in can start.
+  Everyone gets a 3-2-1 countdown at the same moment and the same course, with
+  live standings and your place at the end.
+
+Posting scores and racing need Contributor access to the link (or higher).
+People with view-only access can see the leaderboard but not post.
 
 ## Run it locally
 
@@ -55,10 +91,15 @@ npm test
 
 ## Project layout
 
-- `src/game.js`: game state, physics, obstacles, collision and scoring
+- `src/game.js`: game state, fixed-step physics, levels, obstacles, collision and scoring
+- `src/rng.js`: seeded random numbers, so a race seed gives everyone the same course
+- `src/fx.js`: particles and screen shake
 - `src/sprites.js`: pixel maps and colour palettes
-- `src/scenery.js`: parallax and hill helpers
-- `src/render.js`: draws everything onto the 200×100 canvas
+- `src/scenery.js`: parallax, hills and day/night helpers
+- `src/render.js`: draws everything at screen resolution (100 logical pixels tall)
+- `src/skins.js`, `src/skins-ui.js`: skins, wallet and the shop
+- `src/profile.js`: progress saved per player on the hosted link
+- `src/race.js`, `src/multiplayer.js`: race rules and the shared room
 - `src/sound.js`: Web Audio blips
 - `src/storage.js`: high score saving
 - `src/cards.js`, `src/album-ui.js`: sticker cards and the album
