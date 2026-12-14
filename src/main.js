@@ -1,7 +1,8 @@
 import {
   createGame, start, jump, releaseJump, setDuck, update, score, multiplier, togglePause, pause, level, viewWidthFor, VIEW_H, GROUND_Y, STEP,
 } from './game.js';
-import { render } from './render.js';
+import { render, lookFor } from './render.js';
+import { nightness } from './scenery.js';
 import { createFx, fxForEvent, updateFx } from './fx.js';
 import { loadHiScore, saveHiScore } from './storage.js';
 import { play, isMuted, setMuted } from './sound.js';
@@ -345,6 +346,17 @@ function handleEvents() {
   state.events.length = 0;
 }
 
+// Keep the page around the canvas the same colours as the sky and sand.
+let backdropStep = -1;
+function matchBackdrop() {
+  const lk = lookFor(nightness(state.distance));
+  if (lk.step === backdropStep) return;
+  backdropStep = lk.step;
+  stageEl.style.setProperty('--sky', lk.bands[0]);
+  stageEl.style.setProperty('--sand', lk.scene.ground);
+  stageEl.classList.toggle('night', lk.night >= 0.5);
+}
+
 // Fixed time step: the game always advances in equal slices, so it plays the
 // same at 60 Hz or 144 Hz, and every racer sees the same physics.
 let last = performance.now();
@@ -361,6 +373,7 @@ function frame(now) {
   updateFx(fx, dt, state.mode === 'playing' ? state.speed : 0);
   updateHud();
   render(ctx, state, fx, backing);
+  matchBackdrop();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
