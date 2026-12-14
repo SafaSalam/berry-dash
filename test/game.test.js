@@ -133,7 +133,7 @@ test('speed ramps up but is capped, and score follows distance', () => {
   assert.ok(g.speed > START_SPEED);
   for (let i = 0; i < 5000; i++) { g.obstacles = []; update(g, 1 / 20); }
   assert.equal(g.speed, MAX_SPEED);
-  assert.equal(score(g), Math.floor(g.distance / 4));
+  assert.ok(score(g) >= Math.floor(g.distance / 4), 'score at least the distance points');
 });
 
 test('start after game over resets the run', () => {
@@ -162,7 +162,7 @@ test('pausing freezes the run and resuming continues it', async () => {
 test('every 100 points raises a milestone event', () => {
   const g = playing();
   g.nextSpawn = 1e9;
-  g.distance = 399; // score 99
+  g.points = 99.9;
   update(g, 1 / 30);
   assert.ok(g.events.includes('milestone'));
 });
@@ -182,4 +182,61 @@ test('obstacles spawn just past the right edge of the current view', () => {
   assert.equal(g.obstacles[0].x, 304);
   start(Object.assign(g, { mode: 'over' }));
   assert.equal(g.viewW, 300, 'restart keeps the screen width');
+});
+
+test('clearing obstacles in a row raises the multiplier, a hit resets it', async () => {
+  const { multiplier, countClears, CLEARS_PER_LEVEL, MAX_MULTIPLIER } = await import('../src/game.js');
+  const g = playing();
+  for (let i = 0; i < CLEARS_PER_LEVEL; i++) {
+    g.obstacles.push({ type: 'cactus', x: -20, y: 69, w: 10, h: 11, cleared: false, hit: false });
+  }
+  countClears(g);
+  assert.equal(multiplier(g), 2);
+  assert.ok(g.events.includes('combo'));
+  g.streak = 1000;
+  assert.equal(multiplier(g), MAX_MULTIPLIER);
+  obstacleOnPlayer(g);
+  checkCollisions(g);
+  assert.equal(multiplier(g), 1);
+});
+
+test('an obstacle that hit Berry does not count as cleared', async () => {
+  const { countClears } = await import('../src/game.js');
+  const g = playing();
+  g.obstacles.push({ type: 'cactus', x: -20, y: 69, w: 10, h: 11, cleared: false, hit: true });
+  countClears(g);
+  assert.equal(g.streak, 0);
+});
+
+test('coins add to the count and score, scaled by the multiplier', async () => {
+  const { collectCoins, COIN_POINTS, CLEARS_PER_LEVEL } = await import('../src/game.js');
+  const g = playing();
+  g.streak = CLEARS_PER_LEVEL; // x2
+  g.coinItems.push({ x: PLAYER_X + 4, y: GROUND_Y - 10 }, { x: 150, y: 20 });
+  collectCoins(g);
+  assert.equal(g.coins, 1);
+  assert.equal(g.points, COIN_POINTS * 2);
+  assert.equal(g.coinItems.length, 1, 'the far coin stays');
+  assert.ok(g.events.includes('coin'));
+});
+
+test('arc coins sit over the obstacle and scroll with it', async () => {
+  const { spawnCoins } = await import('../src/game.js');
+  const g = playing(fixed(0.1));
+  const o = { x: 200, y: 69, w: 10, h: 11 };
+  spawnCoins(g, o);
+  assert.equal(g.coinItems.length, 5);
+  for (const c of g.coinItems) assert.ok(c.y + 6 <= o.y, 'above the obstacle');
+  g.nextSpawn = 1e9;
+  const x0 = g.coinItems[0].x;
+  updateObstacles(g, 0.5);
+  assert.equal(g.coinItems[0].x, x0 - g.speed * 0.5);
+});
+
+test('distance points scale with the multiplier', () => {
+  const g = playing();
+  g.nextSpawn = 1e9;
+  g.streak = 3; // x2
+  update(g, 1 / 30);
+  assert.ok(Math.abs(g.points - (g.distance / 4) * 2) < 1e-9);
 });
