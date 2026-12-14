@@ -158,3 +158,11 @@ test('pausing freezes the run and resuming continues it', async () => {
   pause(ready);
   assert.equal(ready.mode, 'ready', 'cannot pause before starting');
 });
+
+test('every 100 points raises a milestone event', () => {
+  const g = playing();
+  g.nextSpawn = 1e9;
+  g.distance = 399; // score 99
+  update(g, 1 / 30);
+  assert.ok(g.events.includes('milestone'));
+});
