@@ -1,7 +1,8 @@
 import {
-  createGame, start, jump, releaseJump, setDuck, update, score, multiplier, togglePause, pause, viewWidthFor, VIEW_H, GROUND_Y,
+  createGame, start, jump, releaseJump, setDuck, update, score, multiplier, togglePause, pause, viewWidthFor, VIEW_H, GROUND_Y, STEP,
 } from './game.js';
 import { render } from './render.js';
+import { createFx, fxForEvent, updateFx } from './fx.js';
 import { loadHiScore, saveHiScore } from './storage.js';
 import { play, isMuted, setMuted } from './sound.js';
 import { POWER_LABEL } from './sprites.js';
@@ -48,6 +49,9 @@ let lastRank = null; // rank of the run that just ended, once known
 // For local testing only: open the page with ?debug to reach the game state.
 if (new URLSearchParams(location.search).has('debug')) window.berryDebug = state;
 
+const fx = createFx();
+let backing = 1;
+
 const pad = (n) => String(n).padStart(5, '0');
 
 // Fill the window: the logical height stays 100 px and the width follows the
@@ -55,9 +59,12 @@ const pad = (n) => String(n).padStart(5, '0');
 function fit() {
   const vw = window.innerWidth, vh = window.innerHeight;
   const w = viewWidthFor(vw, vh);
-  if (canvas.width !== w) canvas.width = w;
   state.viewW = w;
   const scale = Math.min(vw / w, vh / VIEW_H);
+  // Draw at screen resolution so motion can move in fractions of a pixel.
+  backing = Math.max(1, Math.min(8, Math.round(scale * (window.devicePixelRatio || 1))));
+  if (canvas.width !== w * backing) canvas.width = w * backing;
+  if (canvas.height !== VIEW_H * backing) canvas.height = VIEW_H * backing;
   canvas.style.width = `${Math.round(w * scale)}px`;
   canvas.style.height = `${Math.round(VIEW_H * scale)}px`;
   const top = (vh - VIEW_H * scale) / 2;
@@ -312,6 +319,7 @@ function gotCard(id) {
 function handleEvents() {
   for (const ev of state.events) {
     play(ev);
+    fxForEvent(fx, ev, state);
     if (ev.startsWith('power:')) toast(`${POWER_LABEL[ev.slice(6)]}!`);
     if (ev === 'shield') toast('Shield saved you!');
     if (ev.startsWith('card:')) gotCard(ev.slice(5));
@@ -323,14 +331,22 @@ function handleEvents() {
   state.events.length = 0;
 }
 
+// Fixed time step: the game always advances in equal slices, so it plays the
+// same at 60 Hz or 144 Hz, and every racer sees the same physics.
 let last = performance.now();
+let acc = 0;
 function frame(now) {
-  const dt = (now - last) / 1000;
+  const dt = Math.min(0.25, (now - last) / 1000);
   last = now;
-  update(state, dt);
+  acc += dt;
+  while (acc >= STEP) {
+    update(state, STEP);
+    handleEvents();
+    acc -= STEP;
+  }
+  updateFx(fx, dt, state.mode === 'playing' ? state.speed : 0);
   updateHud();
-  handleEvents();
-  render(ctx, state);
+  render(ctx, state, fx, backing);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
