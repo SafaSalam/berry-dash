@@ -21,11 +21,13 @@
       </div>
       <p class="toast" id="toast" role="status" hidden></p>
       <p class="banner" id="banner" aria-live="polite" hidden></p>
+      <ol class="standings" id="standings" aria-label="Race standings" hidden></ol>
       <div class="message" id="message">
         <h1 class="title" id="title">BERRY DASH</h1>
         <p class="player" id="player" hidden></p>
         <p class="prompt" id="prompt">PRESS SPACE TO HOP</p>
         <div class="menu" id="menu">
+          <button class="pill race-pill" type="button" id="open-race" hidden>Race friends <span id="online-count"></span> <kbd>R</kbd></button>
           <button class="pill" type="button" id="open-board">Leaderboard <kbd>L</kbd></button>
           <button class="pill" type="button" id="open-album">Sticker album <kbd>A</kbd></button>
           <button class="pill" type="button" id="open-skins">Skins <kbd>K</kbd></button>
@@ -77,6 +79,21 @@
       </div>
       <p class="panel-note">Grab the floating stickers during a run. Rare ones are blue, legendary ones gold.</p>
       <ul class="cards" id="album-grid"></ul>
+    </dialog>
+    <dialog class="panel" id="race-dialog" aria-labelledby="race-title">
+      <div class="panel-head">
+        <h2 id="race-title">Race friends</h2>
+        <span class="panel-count" id="race-count"></span>
+        <button class="icon-btn" type="button" data-close aria-label="Close race">
+          <svg viewBox="0 0 7 7" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h1v1H0zM1 1h1v1H1zM2 2h1v1H2zM3 3h1v1H3zM4 4h1v1H4zM5 5h1v1H5zM6 6h1v1H6zM6 0h1v1H6zM5 1h1v1H5zM4 2h1v1H4zM2 4h1v1H2zM1 5h1v1H1zM0 6h1v1H0z"></path></svg>
+        </button>
+      </div>
+      <p class="panel-note" id="race-note">Everyone with this link open shows up here. Say you're in, then anyone who's in can start: you all get the same course.</p>
+      <ol class="board race-list" id="race-list"></ol>
+      <div class="race-actions">
+        <button class="pill" type="button" id="race-ready">I'm in</button>
+        <button class="pill go" type="button" id="race-start" disabled>Start race</button>
+      </div>
     </dialog>
     <dialog class="panel" id="skins-dialog" aria-labelledby="skins-title">
       <div class="panel-head">
