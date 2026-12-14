@@ -98,27 +98,27 @@ export const OBSTACLE_PALETTE = {
 // Two wing frames; the bee faces left, toward Berry.
 export const BEE = {
   up: [
-    '...WW.WW..',
-    '...WWOWW..',
+    '..OOO.OOO.',
+    '.OWWWOWWWO',
     '..OOOOOOO.',
-    '.OYKYKYKYO',
-    'OWKYKYKYYO',
-    '.OYKYKYKYO',
+    '.OYYKYKYYO',
+    'OKYYKYKYYO',
+    '.OYYKYKYYO',
     '..OOOOOOO.',
     '........O.',
   ],
   down: [
     '..........',
-    '....OO....',
+    '.OWWWOWWWO',
     '..OOOOOOO.',
-    '.OYKYKYKYO',
-    'OWKYKYKYYO',
-    '.OYKWWKWWO',
-    '..OOOWWWW.',
+    '.OYYKYKYYO',
+    'OKYYKYKYYO',
+    '.OYYKYKYYO',
+    '..OOOOOOO.',
     '........O.',
   ],
 };
-export const BEE_PALETTE = { O: PLUM, Y: '#ffd36e', K: PLUM, W: '#ffffff' };
+export const BEE_PALETTE = { O: PLUM, Y: '#ffd36e', K: PLUM, W: '#d7f0ff' };
 
 export const CLOUD = [
   '.....OOOO.......',
