@@ -1,5 +1,9 @@
-import { createGame, start, jump, releaseJump, update, score, VIEW_W, VIEW_H } from './game.js';
+import {
+  createGame, start, jump, releaseJump, update, score, togglePause, pause, VIEW_W, VIEW_H,
+} from './game.js';
 import { render } from './render.js';
+import { loadHiScore, saveHiScore } from './storage.js';
+import { play, isMuted, setMuted } from './sound.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -9,15 +13,19 @@ const hiEl = document.getElementById('hi');
 const messageEl = document.getElementById('message');
 const titleEl = document.getElementById('title');
 const promptEl = document.getElementById('prompt');
+const muteBtn = document.getElementById('mute');
+const muteWaves = document.getElementById('mute-waves');
+const muteCross = document.getElementById('mute-cross');
 
+const storage = (() => { try { return window.localStorage; } catch { return null; } })();
 const state = createGame();
-let hiScore = 0;
+let hiScore = loadHiScore(storage);
 
 const pad = (n) => String(n).padStart(5, '0');
 
 // Scale the 200x100 canvas by a whole number so pixels stay square and crisp.
 function fit() {
-  const avail = Math.min((window.innerWidth - 48) / VIEW_W, (window.innerHeight - 48) / VIEW_H);
+  const avail = Math.min((window.innerWidth - 48) / VIEW_W, (window.innerHeight - 96) / VIEW_H);
   const scale = Math.max(1, Math.floor(avail));
   canvas.style.width = `${VIEW_W * scale}px`;
   canvas.style.height = `${VIEW_H * scale}px`;
@@ -28,37 +36,70 @@ fit();
 
 function press() {
   if (state.mode === 'playing') jump(state);
+  else if (state.mode === 'paused') togglePause(state);
   else { start(state); jump(state); }
+}
+
+function toggleMute() {
+  setMuted(!isMuted());
+  const m = isMuted();
+  muteBtn.setAttribute('aria-pressed', String(m));
+  muteBtn.setAttribute('aria-label', m ? 'Unmute sound' : 'Mute sound');
+  muteWaves.toggleAttribute('hidden', m);
+  muteCross.toggleAttribute('hidden', !m);
 }
 
 const JUMP_KEYS = new Set(['Space', 'ArrowUp', 'KeyW']);
 window.addEventListener('keydown', (e) => {
-  if (!JUMP_KEYS.has(e.code)) return;
-  e.preventDefault();
-  if (!e.repeat) press();
+  if (JUMP_KEYS.has(e.code)) {
+    e.preventDefault();
+    if (!e.repeat) press();
+  } else if (e.code === 'KeyP' && !e.repeat) {
+    togglePause(state);
+  } else if (e.code === 'KeyM' && !e.repeat) {
+    toggleMute();
+  }
 });
 window.addEventListener('keyup', (e) => {
-  if (JUMP_KEYS.has(e.code)) releaseJump(state);
+  if (!JUMP_KEYS.has(e.code)) return;
+  e.preventDefault(); // stop Space from also clicking a focused button
+  releaseJump(state);
 });
-screen.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
+screen.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button')) return;
+  e.preventDefault();
+  press();
+});
 screen.addEventListener('pointerup', () => releaseJump(state));
+muteBtn.addEventListener('click', toggleMute);
+
+// Don't let Mochi run into things while nobody is looking.
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(state); });
+window.addEventListener('blur', () => pause(state));
+
+function showMessage(title, prompt) {
+  messageEl.hidden = false;
+  titleEl.textContent = title;
+  promptEl.textContent = prompt;
+}
 
 function updateHud() {
   const s = score(state);
   if (s > hiScore) hiScore = s;
   scoreEl.textContent = pad(s);
   hiEl.textContent = `HI ${pad(hiScore)}`;
-  if (state.mode === 'ready') {
-    messageEl.hidden = false;
-    titleEl.textContent = 'MOCHI RUN';
-    promptEl.textContent = 'PRESS SPACE TO HOP';
-  } else if (state.mode === 'over') {
-    messageEl.hidden = false;
-    titleEl.textContent = 'OOPS!';
-    promptEl.textContent = `SCORE ${pad(s)}\nPRESS SPACE TO TRY AGAIN`;
-  } else {
-    messageEl.hidden = true;
+  if (state.mode === 'ready') showMessage('MOCHI RUN', 'PRESS SPACE TO HOP');
+  else if (state.mode === 'paused') showMessage('PAUSED', 'PRESS SPACE OR P TO KEEP GOING');
+  else if (state.mode === 'over') showMessage('OOPS!', `SCORE ${pad(s)}\nPRESS SPACE TO TRY AGAIN`);
+  else messageEl.hidden = true;
+}
+
+function handleEvents() {
+  for (const ev of state.events) {
+    play(ev);
+    if (ev === 'over') saveHiScore(storage, hiScore);
   }
+  state.events.length = 0;
 }
 
 let last = performance.now();
@@ -66,9 +107,9 @@ function frame(now) {
   const dt = (now - last) / 1000;
   last = now;
   update(state, dt);
-  state.events.length = 0;
-  render(ctx, state);
   updateHud();
+  handleEvents();
+  render(ctx, state);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

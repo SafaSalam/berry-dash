@@ -144,3 +144,25 @@ test('start after game over resets the run', () => {
   assert.equal(g.lives, START_LIVES);
   assert.equal(g.distance, 0);
 });
+
+test('pausing freezes the run and resuming continues it', async () => {
+  const { togglePause, pause } = await import('../src/game.js');
+  const g = playing();
+  togglePause(g);
+  assert.equal(g.mode, 'paused');
+  update(g, 0.05);
+  assert.equal(g.distance, 0);
+  togglePause(g);
+  assert.equal(g.mode, 'playing');
+  const ready = createGame();
+  pause(ready);
+  assert.equal(ready.mode, 'ready', 'cannot pause before starting');
+});
+
+test('every 100 points raises a milestone event', () => {
+  const g = playing();
+  g.nextSpawn = 1e9;
+  g.distance = 399; // score 99
+  update(g, 1 / 30);
+  assert.ok(g.events.includes('milestone'));
+});

@@ -13,6 +13,13 @@
   <main class="stage">
     <div class="screen" id="screen">
       <canvas id="game" width="200" height="100" aria-label="Mochi Run game"></canvas>
+      <button class="mute" id="mute" type="button" aria-label="Mute sound" aria-pressed="false">
+        <svg viewBox="0 0 8 8" width="16" height="16" aria-hidden="true" shape-rendering="crispEdges">
+          <path fill="currentColor" d="M0 3h2v2H0zM2 2h1v4H2zM3 1h1v6H3z"></path>
+          <path id="mute-waves" fill="currentColor" d="M5 3h1v2H5zM6 2h1v1H6zM6 5h1v1H6zM7 3h1v2H7z"></path>
+          <path id="mute-cross" fill="currentColor" d="M5 2h1v1H5zM7 2h1v1H7zM6 3h1v2H6zM5 5h1v1H5zM7 5h1v1H7z" hidden></path>
+        </svg>
+      </button>
       <div class="hud" aria-live="polite">
         <span id="hi">HI 00000</span>
         <span id="score">00000</span>
@@ -22,6 +29,7 @@
         <p class="prompt" id="prompt">PRESS SPACE TO HOP</p>
       </div>
     </div>
+    <p class="help">SPACE / ↑ / TAP to hop · hold for a higher hop · P to pause · M to mute</p>
   </main>
   <script type="module" src="src/main.js"></script>
 </body>

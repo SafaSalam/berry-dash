@@ -161,11 +161,24 @@ export function update(state, dt) {
   dt = Math.min(dt, 1 / 20); // avoid tunnelling after a long frame
   state.time += dt;
   state.speed = Math.min(MAX_SPEED, state.speed + SPEED_RAMP * dt);
+  const before = score(state);
   state.distance += state.speed * dt;
+  if (Math.floor(score(state) / 100) > Math.floor(before / 100)) state.events.push('milestone');
   state.invuln = Math.max(0, state.invuln - dt);
   state.player.hurtTime = Math.max(0, state.player.hurtTime - dt);
   updatePlayer(state, dt);
   updateObstacles(state, dt);
   checkCollisions(state);
+  return state;
+}
+
+export function togglePause(state) {
+  if (state.mode === 'playing') state.mode = 'paused';
+  else if (state.mode === 'paused') state.mode = 'playing';
+  return state;
+}
+
+export function pause(state) {
+  if (state.mode === 'playing') state.mode = 'paused';
   return state;
 }
