@@ -166,3 +166,20 @@ test('every 100 points raises a milestone event', () => {
   update(g, 1 / 30);
   assert.ok(g.events.includes('milestone'));
 });
+
+test('view width follows the screen shape within limits', async () => {
+  const { viewWidthFor, MIN_VIEW_W, MAX_VIEW_W, VIEW_W } = await import('../src/game.js');
+  assert.equal(viewWidthFor(1920, 1080), 178);
+  assert.equal(viewWidthFor(390, 844), MIN_VIEW_W, 'tall phone');
+  assert.equal(viewWidthFor(5000, 500), MAX_VIEW_W, 'ultra wide');
+  assert.equal(viewWidthFor(0, 0), VIEW_W);
+});
+
+test('obstacles spawn just past the right edge of the current view', () => {
+  const g = playing();
+  g.viewW = 300;
+  spawnObstacle(g);
+  assert.equal(g.obstacles[0].x, 304);
+  start(Object.assign(g, { mode: 'over' }));
+  assert.equal(g.viewW, 300, 'restart keeps the screen width');
+});

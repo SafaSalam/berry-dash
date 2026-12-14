@@ -1,5 +1,5 @@
 import {
-  createGame, start, jump, releaseJump, update, score, togglePause, pause, VIEW_W, VIEW_H,
+  createGame, start, jump, releaseJump, update, score, togglePause, pause, viewWidthFor, VIEW_H, GROUND_Y,
 } from './game.js';
 import { render } from './render.js';
 import { loadHiScore, saveHiScore } from './storage.js';
@@ -16,6 +16,8 @@ const promptEl = document.getElementById('prompt');
 const muteBtn = document.getElementById('mute');
 const muteWaves = document.getElementById('mute-waves');
 const muteCross = document.getElementById('mute-cross');
+const fullBtn = document.getElementById('fullscreen');
+const stageEl = document.querySelector('.stage');
 
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
 const state = createGame();
@@ -23,16 +25,37 @@ let hiScore = loadHiScore(storage);
 
 const pad = (n) => String(n).padStart(5, '0');
 
-// Scale the 200x100 canvas by a whole number so pixels stay square and crisp.
+// Fill the window: the logical height stays 100 px and the width follows the
+// window's shape, so the canvas scales up evenly with crisp pixels.
 function fit() {
-  const avail = Math.min((window.innerWidth - 48) / VIEW_W, (window.innerHeight - 96) / VIEW_H);
-  const scale = Math.max(1, Math.floor(avail));
-  canvas.style.width = `${VIEW_W * scale}px`;
-  canvas.style.height = `${VIEW_H * scale}px`;
-  screen.style.setProperty('--hud-size', `${Math.max(10, scale * 5)}px`);
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const w = viewWidthFor(vw, vh);
+  if (canvas.width !== w) canvas.width = w;
+  state.viewW = w;
+  const scale = Math.min(vw / w, vh / VIEW_H);
+  canvas.style.width = `${Math.round(w * scale)}px`;
+  canvas.style.height = `${Math.round(VIEW_H * scale)}px`;
+  const top = (vh - VIEW_H * scale) / 2;
+  stageEl.style.setProperty('--ground', `${Math.round(top + GROUND_Y * scale)}px`);
+  screen.style.setProperty('--hud-size', `${Math.max(12, Math.round(scale * 5))}px`);
 }
 window.addEventListener('resize', fit);
 fit();
+
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    // Some embeds don't allow full screen; the game already fills the window.
+  }
+}
+document.addEventListener('fullscreenchange', () => {
+  const on = Boolean(document.fullscreenElement);
+  fullBtn.setAttribute('aria-label', on ? 'Exit full screen' : 'Enter full screen');
+  fit();
+});
+if (!document.fullscreenEnabled) fullBtn.hidden = true;
 
 function press() {
   if (state.mode === 'playing') jump(state);
@@ -58,6 +81,8 @@ window.addEventListener('keydown', (e) => {
     togglePause(state);
   } else if (e.code === 'KeyM' && !e.repeat) {
     toggleMute();
+  } else if (e.code === 'KeyF' && !e.repeat) {
+    toggleFullscreen();
   }
 });
 window.addEventListener('keyup', (e) => {
@@ -65,13 +90,15 @@ window.addEventListener('keyup', (e) => {
   e.preventDefault(); // stop Space from also clicking a focused button
   releaseJump(state);
 });
-screen.addEventListener('pointerdown', (e) => {
+// Taps anywhere on the page hop, so phones held upright work too.
+stageEl.addEventListener('pointerdown', (e) => {
   if (e.target.closest('button')) return;
   e.preventDefault();
   press();
 });
-screen.addEventListener('pointerup', () => releaseJump(state));
+stageEl.addEventListener('pointerup', () => releaseJump(state));
 muteBtn.addEventListener('click', toggleMute);
+fullBtn.addEventListener('click', toggleFullscreen);
 
 // Don't let Berry run into things while nobody is looking.
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(state); });
@@ -84,11 +111,12 @@ function showMessage(title, prompt) {
 }
 
 function updateHud() {
+  document.body.classList.toggle('playing', state.mode === 'playing');
   const s = score(state);
   if (s > hiScore) hiScore = s;
   scoreEl.textContent = pad(s);
   hiEl.textContent = `HI ${pad(hiScore)}`;
-  if (state.mode === 'ready') showMessage('BERRY RUN', 'PRESS SPACE TO HOP');
+  if (state.mode === 'ready') showMessage('BERRY DASH', 'PRESS SPACE TO HOP');
   else if (state.mode === 'paused') showMessage('PAUSED', 'PRESS SPACE OR P TO KEEP GOING');
   else if (state.mode === 'over') showMessage('OOPS!', `SCORE ${pad(s)}\nPRESS SPACE TO TRY AGAIN`);
   else messageEl.hidden = true;

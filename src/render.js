@@ -1,4 +1,7 @@
 import { VIEW_W, VIEW_H, GROUND_Y } from './game.js';
+
+// Current logical width, set from the game state each frame.
+let W = VIEW_W;
 import {
   BERRY, BERRY_PALETTE, OBSTACLES, OBSTACLE_PALETTE, PLUM,
   CLOUD, CLOUD_PALETTE, HEART, HEART_FULL, HEART_EMPTY, SKY_BANDS, SCENE,
@@ -42,15 +45,15 @@ function px(ctx, color, x, y, w = 1, h = 1) {
 
 function drawSky(ctx) {
   const band = 13;
-  SKY_BANDS.forEach((c, i) => px(ctx, c, 0, i * band, VIEW_W, i === SKY_BANDS.length - 1 ? GROUND_Y : band));
+  SKY_BANDS.forEach((c, i) => px(ctx, c, 0, i * band, W, i === SKY_BANDS.length - 1 ? GROUND_Y : band));
   // Checker dither where two bands meet, for a soft retro gradient.
   for (let i = 1; i < SKY_BANDS.length; i++) {
-    for (let x = i % 2; x < VIEW_W; x += 2) px(ctx, SKY_BANDS[i - 1], x, i * band);
+    for (let x = i % 2; x < W; x += 2) px(ctx, SKY_BANDS[i - 1], x, i * band);
   }
 }
 
 function drawSun(ctx) {
-  const cx = 160, cy = 30;
+  const cx = W - 40, cy = 30;
   for (const [r, c] of [[9, SCENE.sun], [6, SCENE.sunCore]]) {
     for (let y = -r; y <= r; y++) {
       const half = Math.floor(Math.sqrt(r * r + r * 0.6 - y * y));
@@ -59,9 +62,9 @@ function drawSun(ctx) {
   }
 }
 
-const CLOUD_SLOTS = [[22, 18], [96, 10], [128, 40], [180, 26]];
+const CLOUD_SLOTS = [[22, 18], [96, 10], [128, 40], [180, 26], [250, 14], [320, 36]];
 function drawClouds(ctx, distance) {
-  const span = VIEW_W + 40;
+  const span = Math.max(W + 40, 380);
   const scroll = distance * PARALLAX.clouds;
   const img = spriteCanvas('cloud', CLOUD, CLOUD_PALETTE);
   for (const [x, y] of CLOUD_SLOTS) {
@@ -75,7 +78,7 @@ function drawHills(ctx, distance) {
     [SCENE.hillNear, 77, 9, 9, PARALLAX.hillNear],
   ]) {
     const scroll = Math.floor(distance * speed);
-    for (let x = 0; x < VIEW_W; x++) {
+    for (let x = 0; x < W; x++) {
       const top = hillTop(x, scroll, base, amp, period);
       px(ctx, color, x, top, 1, GROUND_Y - top);
     }
@@ -83,16 +86,16 @@ function drawHills(ctx, distance) {
 }
 
 function drawGround(ctx, distance) {
-  px(ctx, SCENE.ground, 0, GROUND_Y, VIEW_W, VIEW_H - GROUND_Y);
-  px(ctx, PLUM, 0, GROUND_Y, VIEW_W, 2);
+  px(ctx, SCENE.ground, 0, GROUND_Y, W, VIEW_H - GROUND_Y);
+  px(ctx, PLUM, 0, GROUND_Y, W, 2);
   const scroll = Math.floor(distance * PARALLAX.ground);
-  for (let x = -12; x < VIEW_W + 12; x += 6) {
+  for (let x = -12; x < W + 12; x += 6) {
     const gx = x - wrap(scroll, 6);
     px(ctx, SCENE.groundDot, gx + 2, GROUND_Y + 5);
     px(ctx, SCENE.groundDot, gx + 5, GROUND_Y + 10);
     px(ctx, SCENE.groundDot, gx, GROUND_Y + 15);
   }
-  for (let x = 0; x < VIEW_W + 46; x += 46) {
+  for (let x = 0; x < W + 46; x += 46) {
     const gx = x - wrap(scroll, 46) + 12;
     px(ctx, SCENE.grass, gx, GROUND_Y - 1, 2, 1);
     px(ctx, SCENE.grass, gx + 2, GROUND_Y - 2);
@@ -134,7 +137,8 @@ export function drawBerry(ctx, state) {
 }
 
 export function render(ctx, state) {
-  ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+  W = state.viewW;
+  ctx.clearRect(0, 0, W, VIEW_H);
   drawBackground(ctx, state);
   drawObstacles(ctx, state);
   drawBerry(ctx, state);
