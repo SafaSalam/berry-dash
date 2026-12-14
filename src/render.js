@@ -4,7 +4,7 @@ import { VIEW_W, VIEW_H, GROUND_Y, POWER_KINDS, POWER_TIME, PLAYER_W, PLAYER_H }
 let W = VIEW_W;
 import {
   BERRY, BERRY_PALETTE, OBSTACLES, OBSTACLE_PALETTE, BEE, BEE_PALETTE, PLUM,
-  CLOUD, CLOUD_PALETTE, COIN, COIN_PALETTE, POWERS, POWER_PALETTE, HEART, HEART_FULL, HEART_EMPTY, SKY_BANDS, SCENE,
+  CLOUD, CLOUD_PALETTE, COIN, COIN_PALETTE, CARD_ITEM, CARD_ITEM_PALETTE, POWERS, POWER_PALETTE, HEART, HEART_FULL, HEART_EMPTY, SKY_BANDS, SCENE,
 } from './sprites.js';
 import { wrap, hillTop, PARALLAX } from './scenery.js';
 
@@ -184,6 +184,17 @@ export function drawPowerBadges(ctx, state) {
   }
 }
 
+export function drawCardItems(ctx, state) {
+  const img = spriteCanvas('card-item', CARD_ITEM, CARD_ITEM_PALETTE);
+  const bob = Math.floor(state.distance / 12) % 2;
+  const glint = Math.floor(state.time * 6) % 4 === 0;
+  for (const c of state.cardItems) {
+    const x = Math.round(c.x), y = Math.round(c.y) - bob;
+    ctx.drawImage(img, x, y);
+    if (glint) px(ctx, '#ffffff', x + 9, y - 2, 1, 3), px(ctx, '#ffffff', x + 8, y - 1, 3, 1);
+  }
+}
+
 export function render(ctx, state) {
   W = state.viewW;
   ctx.clearRect(0, 0, W, VIEW_H);
@@ -191,6 +202,7 @@ export function render(ctx, state) {
   drawObstacles(ctx, state);
   drawCoins(ctx, state);
   drawPowerItems(ctx, state);
+  drawCardItems(ctx, state);
   drawBerry(ctx, state);
   drawShield(ctx, state);
   drawLives(ctx, state);
