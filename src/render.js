@@ -3,7 +3,7 @@ import { VIEW_W, VIEW_H, GROUND_Y, POWER_KINDS, POWER_TIME, PLAYER_W, PLAYER_H }
 // Current logical width, set from the game state each frame.
 let W = VIEW_W;
 import {
-  BERRY, BERRY_PALETTE, OBSTACLES, OBSTACLE_PALETTE, PLUM,
+  BERRY, BERRY_PALETTE, OBSTACLES, OBSTACLE_PALETTE, BEE, BEE_PALETTE, PLUM,
   CLOUD, CLOUD_PALETTE, COIN, COIN_PALETTE, POWERS, POWER_PALETTE, HEART, HEART_FULL, HEART_EMPTY, SKY_BANDS, SCENE,
 } from './sprites.js';
 import { wrap, hillTop, PARALLAX } from './scenery.js';
@@ -34,6 +34,7 @@ function drawSprite(ctx, key, rows, palette, x, y) {
 export function berryFrame(state) {
   const p = state.player;
   if (p.hurtTime > 0 || state.mode === 'over') return 'hurt';
+  if (p.ducking && p.onGround) return 'duck';
   if (state.mode !== 'playing' || !p.onGround) return 'stand';
   return Math.floor(state.distance / 6) % 2 === 0 ? 'runA' : 'runB';
 }
@@ -120,7 +121,10 @@ export function drawLives(ctx, state) {
 
 export function drawObstacles(ctx, state) {
   for (const o of state.obstacles) {
-    if (o.type === 'cactusPair') {
+    if (o.type === 'bee') {
+      const frame = Math.floor(state.time * 12) % 2 ? 'up' : 'down';
+      drawSprite(ctx, `bee.${frame}`, BEE[frame], BEE_PALETTE, o.x, o.y);
+    } else if (o.type === 'cactusPair') {
       drawSprite(ctx, 'cactus', OBSTACLES.cactus, OBSTACLE_PALETTE, o.x, o.y);
       drawSprite(ctx, 'cactus', OBSTACLES.cactus, OBSTACLE_PALETTE, o.x + 12, o.y);
     } else {

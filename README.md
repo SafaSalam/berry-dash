@@ -9,6 +9,7 @@ mushrooms and flowering cacti in the pastel **Strawberry Milk** world.
 | --- | --- |
 | Hop | Space, ↑ or W, or tap / click the screen |
 | Higher hop | Hold the hop key a little longer |
+| Duck / drop faster | ↓ or S, or swipe down |
 | Pause | P (the game also pauses when you switch tabs) |
 | Mute | M, or the speaker button |
 

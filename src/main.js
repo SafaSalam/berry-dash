@@ -1,5 +1,5 @@
 import {
-  createGame, start, jump, releaseJump, update, score, multiplier, togglePause, pause, viewWidthFor, VIEW_H, GROUND_Y,
+  createGame, start, jump, releaseJump, setDuck, update, score, multiplier, togglePause, pause, viewWidthFor, VIEW_H, GROUND_Y,
 } from './game.js';
 import { render } from './render.js';
 import { loadHiScore, saveHiScore } from './storage.js';
@@ -88,8 +88,12 @@ function toggleMute() {
 }
 
 const JUMP_KEYS = new Set(['Space', 'ArrowUp', 'KeyW']);
+const DUCK_KEYS = new Set(['ArrowDown', 'KeyS']);
 window.addEventListener('keydown', (e) => {
-  if (JUMP_KEYS.has(e.code)) {
+  if (DUCK_KEYS.has(e.code)) {
+    e.preventDefault();
+    setDuck(state, true);
+  } else if (JUMP_KEYS.has(e.code)) {
     e.preventDefault();
     if (!e.repeat) press();
   } else if (e.code === 'KeyP' && !e.repeat) {
@@ -101,17 +105,30 @@ window.addEventListener('keydown', (e) => {
   }
 });
 window.addEventListener('keyup', (e) => {
+  if (DUCK_KEYS.has(e.code)) setDuck(state, false);
   if (!JUMP_KEYS.has(e.code)) return;
   e.preventDefault(); // stop Space from also clicking a focused button
   releaseJump(state);
 });
 // Taps anywhere on the page hop, so phones held upright work too.
+// Tap to hop; drag down to duck (or drop faster in the air) until you let go.
+let touchStartY = null;
 stageEl.addEventListener('pointerdown', (e) => {
-  if (e.target.closest('button')) return;
+  if (e.target.closest('button, input, form, dialog, a')) return;
   e.preventDefault();
+  touchStartY = e.clientY;
   press();
 });
-stageEl.addEventListener('pointerup', () => releaseJump(state));
+stageEl.addEventListener('pointermove', (e) => {
+  if (touchStartY !== null && e.clientY - touchStartY > 30) setDuck(state, true);
+});
+function endTouch() {
+  touchStartY = null;
+  releaseJump(state);
+  setDuck(state, false);
+}
+stageEl.addEventListener('pointerup', endTouch);
+stageEl.addEventListener('pointercancel', endTouch);
 muteBtn.addEventListener('click', toggleMute);
 fullBtn.addEventListener('click', toggleFullscreen);
 
