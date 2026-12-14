@@ -62,3 +62,16 @@ test('bee frames match the bee hitbox size', async () => {
     assert.equal(rows[0].length, OBSTACLE_TYPES.bee.w);
   }
 });
+
+test('every sticker card has art', async () => {
+  const { CARD_ART, CARD_ITEM, CARD_ITEM_PALETTE } = await import('../src/sprites.js');
+  const { CARD_IDS } = await import('../src/cards.js');
+  const { CARD_W, CARD_H } = await import('../src/game.js');
+  for (const id of CARD_IDS) {
+    assert.ok(CARD_ART[id], id);
+    check(`card.${id}`, CARD_ART[id][0], CARD_ART[id][1]);
+  }
+  check('card-item', CARD_ITEM, CARD_ITEM_PALETTE);
+  assert.equal(CARD_ITEM.length, CARD_H);
+  assert.equal(CARD_ITEM[0].length, CARD_W);
+});

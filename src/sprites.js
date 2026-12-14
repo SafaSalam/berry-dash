@@ -219,3 +219,49 @@ export const POWER_PALETTE = {
 };
 // Short names for the HUD badges.
 export const POWER_LABEL = { shield: 'Shield', magnet: 'Magnet', double: 'x2 points', feather: 'Double hop' };
+
+// The card you grab in a run: a little sticker with a sparkle.
+export const CARD_ITEM = [
+  '.OOOOOO.',
+  'OWWWWWWO',
+  'OWPPPPWO',
+  'OWPYYPWO',
+  'OWPYYPWO',
+  'OWPPPPWO',
+  'OWWWWWWO',
+  'OWPPPPWO',
+  'OWWWWWWO',
+  '.OOOOOO.',
+];
+export const CARD_ITEM_PALETTE = { O: PLUM, W: '#ffffff', P: '#ffb3cc', Y: '#ffd36e' };
+
+const GOLDEN_PALETTE = { ...BERRY_PALETTE, P: '#ffd36e', B: '#fff6c8', R: '#f0a93c' };
+const SUN_DISC = [
+  '...YYYY...',
+  '..YYYYYY..',
+  '.YYWWYYYY.',
+  'YYWYYYYYYY',
+  'YYYYYYYYYY',
+  'YYYYYYYYYY',
+  'YYYYYYYYYY',
+  '.YYYYYYYY.',
+  '..YYYYYY..',
+  '...YYYY...',
+];
+
+// Art for each sticker card: [pixel map, palette].
+export const CARD_ART = {
+  cloud: [CLOUD, CLOUD_PALETTE],
+  coin: [COIN, COIN_PALETTE],
+  heart: [HEART, HEART_FULL],
+  mushroom: [OBSTACLES.mushroom, OBSTACLE_PALETTE],
+  cactus: [OBSTACLES.cactus, OBSTACLE_PALETTE],
+  bee: [BEE.up, BEE_PALETTE],
+  shield: [POWERS.shield, POWER_PALETTE],
+  magnet: [POWERS.magnet, POWER_PALETTE],
+  feather: [POWERS.feather, POWER_PALETTE],
+  star: [POWERS.double, POWER_PALETTE],
+  berry: [BERRY.stand, BERRY_PALETTE],
+  golden: [BERRY.stand, GOLDEN_PALETTE],
+};
+export const SUN_ART = [SUN_DISC, { Y: '#ffc4a8', W: '#ffe3cf' }];
