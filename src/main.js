@@ -4,6 +4,7 @@ import {
 import { render } from './render.js';
 import { loadHiScore, saveHiScore } from './storage.js';
 import { play, isMuted, setMuted } from './sound.js';
+import { POWER_LABEL } from './sprites.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -12,6 +13,15 @@ const scoreEl = document.getElementById('score');
 const hiEl = document.getElementById('hi');
 const coinsEl = document.getElementById('coins');
 const comboEl = document.getElementById('combo');
+const toastEl = document.getElementById('toast');
+let toastTimer = 0;
+
+function toast(text) {
+  toastEl.textContent = text;
+  toastEl.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastEl.hidden = true; }, 1600);
+}
 let shownCombo = 1;
 const messageEl = document.getElementById('message');
 const titleEl = document.getElementById('title');
@@ -139,6 +149,8 @@ function updateHud() {
 function handleEvents() {
   for (const ev of state.events) {
     play(ev);
+    if (ev.startsWith('power:')) toast(`${POWER_LABEL[ev.slice(6)]}!`);
+    if (ev === 'shield') toast('Shield saved you!');
     if (ev === 'over') saveHiScore(storage, hiScore);
   }
   state.events.length = 0;
