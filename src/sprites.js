@@ -32,6 +32,25 @@ export const BERRY = {
     '....OPPOOPPO....',
     '....OPO..OOO....',
     '....OOO.........'],
+  // Crouched low to slip under bees.
+  duck: [
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '.........OOOOOO.',
+    'O.......OPPPPWKO',
+    'OO.....OPPPPPKKO',
+    'OPOOOOOPPPRPPPPO',
+    '.OPPPPPPBBBPOOOO',
+    '..OPPPPPBBBPO...',
+    '...OPPPPPPPPO...',
+    '....OPPOOPPO....',
+    '....OPO..OPO....',
+    '....OOO..OOO....',
+  ],
   // Dizzy eyes for the moment she bumps into something.
   hurt: [...BERRY_BODY.slice(0, 2),
     '.......OPPPPKWO.',
@@ -75,6 +94,31 @@ export const OBSTACLES = {
 export const OBSTACLE_PALETTE = {
   O: PLUM, R: '#ff7aa2', W: '#ffffff', C: '#fff1df', G: '#8fd9b2', L: '#c8f2dc',
 };
+
+// Two wing frames; the bee faces left, toward Berry.
+export const BEE = {
+  up: [
+    '...WW.WW..',
+    '...WWOWW..',
+    '..OOOOOOO.',
+    '.OYKYKYKYO',
+    'OWKYKYKYYO',
+    '.OYKYKYKYO',
+    '..OOOOOOO.',
+    '........O.',
+  ],
+  down: [
+    '..........',
+    '....OO....',
+    '..OOOOOOO.',
+    '.OYKYKYKYO',
+    'OWKYKYKYYO',
+    '.OYKWWKWWO',
+    '..OOOWWWW.',
+    '........O.',
+  ],
+};
+export const BEE_PALETTE = { O: PLUM, Y: '#ffd36e', K: PLUM, W: '#ffffff' };
 
 export const CLOUD = [
   '.....OOOO.......',

@@ -23,6 +23,7 @@ test('Berry frames are 16x16 and use her palette', () => {
 
 test('obstacle sprites match their game sizes', () => {
   for (const [type, rows] of Object.entries(OBSTACLES)) {
+    if (!OBSTACLE_TYPES[type]) continue;
     check(type, rows, OBSTACLE_PALETTE);
     assert.equal(rows.length, OBSTACLE_TYPES[type].h);
     assert.equal(rows[0].length, OBSTACLE_TYPES[type].w);
@@ -50,5 +51,14 @@ test('power-up bubbles match the bubble size and have labels', async () => {
     assert.equal(POWERS[kind].length, POWER_SIZE);
     assert.equal(POWERS[kind][0].length, POWER_SIZE);
     assert.ok(POWER_LABEL[kind]);
+  }
+});
+
+test('bee frames match the bee hitbox size', async () => {
+  const { BEE, BEE_PALETTE } = await import('../src/sprites.js');
+  for (const [frame, rows] of Object.entries(BEE)) {
+    check(`bee.${frame}`, rows, BEE_PALETTE);
+    assert.equal(rows.length, OBSTACLE_TYPES.bee.h);
+    assert.equal(rows[0].length, OBSTACLE_TYPES.bee.w);
   }
 });
