@@ -11,13 +11,21 @@ function withTimeout(promise, ms = TIMEOUT_MS) {
 
 export function localBoard(storage) {
   let board = loadLocalBoard(storage);
+  const watchers = new Set();
   return {
     kind: 'local',
     async top() { return board.slice(0, BOARD_SIZE); },
     async submit(entry) {
       board = addLocalEntry(board, entry);
       saveLocalBoard(storage, board);
+      for (const w of watchers) w(board.slice(0, BOARD_SIZE));
       return board.slice(0, BOARD_SIZE);
+    },
+    // Call onTop now and on every change; returns a function that stops.
+    watch(onTop) {
+      watchers.add(onTop);
+      onTop(board.slice(0, BOARD_SIZE));
+      return () => watchers.delete(onTop);
     },
   };
 }
@@ -32,12 +40,23 @@ async function sharedBoard() {
   if (!id) return null;
   const mine = db.doc(`scores/${id}`);
   let canWrite = true;
+  const topQuery = () => db.collection('scores').orderBy('score', 'desc').limit(BOARD_SIZE * 3);
+  const toTop = (snap) => rankEntries(snap.docs.map((d) => ({ ...d.data(), id: d.id })));
   return {
     kind: 'shared',
     myId: id,
+    db,
     async top() {
-      const snap = await withTimeout(db.collection('scores').orderBy('score', 'desc').limit(BOARD_SIZE * 3).get());
-      return rankEntries(snap.docs.map((d) => ({ ...d.data(), id: d.id })));
+      return toTop(await withTimeout(topQuery().get()));
+    },
+    // Live updates: friends' new scores appear without reopening the board.
+    watch(onTop, onError) {
+      const q = topQuery();
+      if (typeof q.onSnapshot !== 'function') {
+        this.top().then(onTop, onError);
+        return () => {};
+      }
+      return q.onSnapshot((snap) => onTop(toTop(snap)), (err) => onError?.(err));
     },
     async submit(entry) {
       const e = toEntry(entry);
@@ -60,6 +79,56 @@ async function sharedBoard() {
     },
     get canWrite() { return canWrite; },
   };
+}
+
+// A run's score is kept as "pending" until the board has it, so a score
+// that couldn't be sent (offline, a hiccup) is sent on the next visit.
+const PENDING_KEY = 'berry-dash.pending';
+
+export function loadPending(storage) {
+  try { return toEntry(JSON.parse(storage?.getItem(PENDING_KEY) ?? 'null')); } catch { return null; }
+}
+
+function setPending(storage, entry) {
+  try {
+    if (entry) storage?.setItem(PENDING_KEY, JSON.stringify(entry));
+    else storage?.removeItem?.(PENDING_KEY);
+  } catch {
+    // Nothing to do: the score just won't be retried.
+  }
+}
+
+// Send a run. Resolves to { top, saved }: saved is false when this visitor
+// may only view the shared board. Rejects if it could not be sent; the run
+// then stays pending (the best unsent run is the one kept).
+export async function postRun(board, storage, entry) {
+  const before = loadPending(storage);
+  if (!before || entry.score >= before.score) setPending(storage, entry);
+  const top = await board.submit(entry);
+  const saved = board.canWrite !== false;
+  if (!saved) {
+    setPending(storage, null);
+    return { top, saved };
+  }
+  const still = loadPending(storage);
+  setPending(storage, null);
+  // A better run that failed earlier goes up now too.
+  if (still && still.score > entry.score) {
+    try { return { top: await board.submit(still), saved }; } catch { setPending(storage, still); }
+  }
+  return { top, saved };
+}
+
+// Send a run left over from last time, if any. Never rejects.
+export async function flushPending(board, storage) {
+  const p = loadPending(storage);
+  if (!p) return false;
+  try {
+    await postRun(board, storage, p);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // Resolves to the shared board when hosted, else the local one. Never rejects.

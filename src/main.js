@@ -12,7 +12,8 @@ import { POWER_LABEL } from './sprites.js';
 import { cardById, addCard, loadAlbum, saveAlbum, RARITY } from './cards.js';
 import { renderAlbum } from './album-ui.js';
 import { cleanName, loadName, saveName, rankFor } from './leaderboard.js';
-import { createBoard, localBoard } from './board-backend.js';
+import { createBoard, localBoard, postRun, flushPending } from './board-backend.js';
+import { profileStore, mergeProfiles, sameProfile } from './profile.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -64,6 +65,39 @@ let playerName = loadName(storage);
 let board = localBoard(storage);
 const boardReady = createBoard(storage).then((b) => { board = b; return b; });
 let lastRank = null; // rank of the run that just ended, once known
+let saveNote = ''; // how saving the last run went, shown after a run
+
+// Progress (coins, skins, stickers, best) is saved in this browser, and on
+// the hosted link also under the player's own id so it follows them around.
+const AT_KEY = 'berry-dash.at';
+let profiles = null;
+function localProfile() {
+  let at = 0;
+  try { at = Number(storage?.getItem(AT_KEY)) || 0; } catch { /* no storage */ }
+  return { wallet, album, hi: hiScore, at };
+}
+function saveProgress() {
+  const at = Date.now();
+  try { storage?.setItem(AT_KEY, String(at)); } catch { /* no storage */ }
+  profiles?.save({ ...localProfile(), at }).catch(() => {});
+}
+boardReady.then(async (b) => {
+  flushPending(b, storage);
+  profiles = profileStore(b);
+  if (!profiles) return;
+  try {
+    const remote = await profiles.load();
+    const here = localProfile();
+    const merged = mergeProfiles(here, remote);
+    wallet = merged.wallet; setSkin(wallet.skin); saveWallet(storage, wallet);
+    album = merged.album; saveAlbum(storage, album);
+    hiScore = Math.max(hiScore, merged.hi); saveHiScore(storage, hiScore);
+    try { storage?.setItem(AT_KEY, String(merged.at)); } catch { /* no storage */ }
+    if (!remote || !sameProfile(remote, merged)) await profiles.save(merged);
+  } catch {
+    // Keep playing with this browser's copy.
+  }
+});
 // For local testing only: open the page with ?debug to reach the game state.
 if (new URLSearchParams(location.search).has('debug')) window.berryDebug = state;
 
@@ -153,6 +187,7 @@ function setWallet(next) {
   wallet = next;
   setSkin(wallet.skin);
   saveWallet(storage, wallet);
+  saveProgress();
 }
 const openSkins = () => openPanel(skinsDialog, fillSkins);
 document.getElementById('open-skins').addEventListener('click', openSkins);
@@ -226,26 +261,40 @@ function fillBoard(entries, b) {
     return li;
   }));
 }
+// While the board is open it updates live as friends post scores.
+let stopWatch = null;
 async function openBoard() {
   openPanel(boardDialog, () => { boardNote.textContent = 'Loading scores…'; boardList.replaceChildren(); });
+  const timer = setTimeout(() => {
+    if (!boardList.childElementCount) boardNote.textContent = "Couldn't load scores right now. Try again in a moment.";
+  }, 10000);
   try {
     const b = await boardReady;
-    fillBoard(await b.top(), b);
+    stopWatch?.();
+    stopWatch = b.watch((top) => { clearTimeout(timer); fillBoard(top, b); }, () => {
+      clearTimeout(timer);
+      boardNote.textContent = "Couldn't load scores right now. Try again in a moment.";
+    });
   } catch {
+    clearTimeout(timer);
     boardNote.textContent = "Couldn't load scores right now. Try again in a moment.";
   }
 }
+boardDialog.addEventListener('close', () => { stopWatch?.(); stopWatch = null; });
 document.getElementById('open-board').addEventListener('click', openBoard);
 
 async function submitRun() {
   const entry = { name: playerName, score: score(state), coins: state.coins, at: new Date().toISOString() };
   lastRank = null;
+  saveNote = 'Saving score…';
   try {
     const b = await boardReady;
-    const top = await b.submit(entry);
+    const { top, saved } = await postRun(b, storage, entry);
     lastRank = rankFor(top.filter((e) => !isMe(e, b)), entry.score);
+    if (b.kind === 'local') saveNote = 'Saved on this device';
+    else saveNote = saved ? 'Saved to the shared board ✓' : 'View only: ask for Contributor access to post scores';
   } catch {
-    // The score still counts locally as the high score.
+    saveNote = "Couldn't save yet. It will be sent next time";
   }
 }
 for (const d of document.querySelectorAll('dialog')) {
@@ -339,7 +388,7 @@ function updateHud() {
   else if (state.mode === 'paused') showMessage('PAUSED', 'PRESS SPACE OR P TO KEEP GOING');
   else if (state.mode === 'over') {
     const rank = lastRank && lastRank <= 10 ? ` · RANK #${lastRank}` : '';
-    showMessage('OOPS!', `SCORE ${pad(s)}${rank}\nPRESS SPACE TO TRY AGAIN`);
+    showMessage('OOPS!', `SCORE ${pad(s)}${rank}\n${saveNote}\nPRESS SPACE TO TRY AGAIN`);
   }
   else messageEl.hidden = true;
 }
@@ -366,6 +415,7 @@ function handleEvents() {
     if (ev === 'over') {
       saveHiScore(storage, hiScore);
       if (state.coins > 0) setWallet(bankCoins(wallet, state.coins));
+      else saveProgress();
       submitRun();
     }
   }
