@@ -1,5 +1,9 @@
 import { VIEW_W, VIEW_H, GROUND_Y } from './game.js';
-import { MOCHI, MOCHI_PALETTE, OBSTACLES, OBSTACLE_PALETTE, PLUM } from './sprites.js';
+import {
+  MOCHI, MOCHI_PALETTE, OBSTACLES, OBSTACLE_PALETTE, PLUM,
+  CLOUD, CLOUD_PALETTE, HEART, HEART_FULL, HEART_EMPTY, SKY_BANDS, SCENE,
+} from './sprites.js';
+import { wrap, hillTop, PARALLAX } from './scenery.js';
 
 // Turn a pixel map into a small offscreen canvas once, then blit it every frame.
 const cache = new Map();
@@ -26,17 +30,89 @@ function drawSprite(ctx, key, rows, palette, x, y) {
 
 export function mochiFrame(state) {
   const p = state.player;
+  if (p.hurtTime > 0 || state.mode === 'over') return 'hurt';
   if (state.mode !== 'playing' || !p.onGround) return 'stand';
   return Math.floor(state.distance / 6) % 2 === 0 ? 'runA' : 'runB';
 }
 
-export function drawBackground(ctx) {
-  ctx.fillStyle = '#ffe8ee';
-  ctx.fillRect(0, 0, VIEW_W, GROUND_Y);
-  ctx.fillStyle = '#ffe1b8';
-  ctx.fillRect(0, GROUND_Y, VIEW_W, VIEW_H - GROUND_Y);
-  ctx.fillStyle = PLUM;
-  ctx.fillRect(0, GROUND_Y, VIEW_W, 2);
+function px(ctx, color, x, y, w = 1, h = 1) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w, h);
+}
+
+function drawSky(ctx) {
+  const band = 13;
+  SKY_BANDS.forEach((c, i) => px(ctx, c, 0, i * band, VIEW_W, i === SKY_BANDS.length - 1 ? GROUND_Y : band));
+  // Checker dither where two bands meet, for a soft retro gradient.
+  for (let i = 1; i < SKY_BANDS.length; i++) {
+    for (let x = i % 2; x < VIEW_W; x += 2) px(ctx, SKY_BANDS[i - 1], x, i * band);
+  }
+}
+
+function drawSun(ctx) {
+  const cx = 160, cy = 30;
+  for (const [r, c] of [[9, SCENE.sun], [6, SCENE.sunCore]]) {
+    for (let y = -r; y <= r; y++) {
+      const half = Math.floor(Math.sqrt(r * r + r * 0.6 - y * y));
+      px(ctx, c, cx - half, cy + y, half * 2 + 1, 1);
+    }
+  }
+}
+
+const CLOUD_SLOTS = [[22, 18], [96, 10], [128, 40], [180, 26]];
+function drawClouds(ctx, distance) {
+  const span = VIEW_W + 40;
+  const scroll = distance * PARALLAX.clouds;
+  const img = spriteCanvas('cloud', CLOUD, CLOUD_PALETTE);
+  for (const [x, y] of CLOUD_SLOTS) {
+    ctx.drawImage(img, Math.round(wrap(x - scroll, span) - 20), y);
+  }
+}
+
+function drawHills(ctx, distance) {
+  for (const [color, base, amp, period, speed] of [
+    [SCENE.hillFar, 72, 14, 14, PARALLAX.hillFar],
+    [SCENE.hillNear, 77, 9, 9, PARALLAX.hillNear],
+  ]) {
+    const scroll = Math.floor(distance * speed);
+    for (let x = 0; x < VIEW_W; x++) {
+      const top = hillTop(x, scroll, base, amp, period);
+      px(ctx, color, x, top, 1, GROUND_Y - top);
+    }
+  }
+}
+
+function drawGround(ctx, distance) {
+  px(ctx, SCENE.ground, 0, GROUND_Y, VIEW_W, VIEW_H - GROUND_Y);
+  px(ctx, PLUM, 0, GROUND_Y, VIEW_W, 2);
+  const scroll = Math.floor(distance * PARALLAX.ground);
+  for (let x = -12; x < VIEW_W + 12; x += 6) {
+    const gx = x - wrap(scroll, 6);
+    px(ctx, SCENE.groundDot, gx + 2, GROUND_Y + 5);
+    px(ctx, SCENE.groundDot, gx + 5, GROUND_Y + 10);
+    px(ctx, SCENE.groundDot, gx, GROUND_Y + 15);
+  }
+  for (let x = 0; x < VIEW_W + 46; x += 46) {
+    const gx = x - wrap(scroll, 46) + 12;
+    px(ctx, SCENE.grass, gx, GROUND_Y - 1, 2, 1);
+    px(ctx, SCENE.grass, gx + 2, GROUND_Y - 2);
+  }
+}
+
+export function drawBackground(ctx, state) {
+  drawSky(ctx);
+  drawSun(ctx);
+  drawClouds(ctx, state.distance);
+  drawHills(ctx, state.distance);
+  drawGround(ctx, state.distance);
+}
+
+export function drawLives(ctx, state) {
+  for (let i = 0; i < 3; i++) {
+    const full = i < state.lives;
+    const img = spriteCanvas(full ? 'heart' : 'heart-empty', HEART, full ? HEART_FULL : HEART_EMPTY);
+    ctx.drawImage(img, 6 + i * 9, 6);
+  }
 }
 
 export function drawObstacles(ctx, state) {
@@ -62,4 +138,5 @@ export function render(ctx, state) {
   drawBackground(ctx, state);
   drawObstacles(ctx, state);
   drawMochi(ctx, state);
+  drawLives(ctx, state);
 }
