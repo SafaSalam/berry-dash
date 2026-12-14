@@ -22,15 +22,17 @@ html, body {
   inset: 0;
   display: grid;
   place-items: center;
-  background: linear-gradient(#ffd6e4 0 60%, #ffe1b8 60%);
+  /* Sky above the ground line, sand below; --ground is set from script. */
+  background: linear-gradient(#ffd6e4 0 var(--ground, 60%), #ffe1b8 var(--ground, 60%));
 }
 
-.screen {
-  position: relative;
+.stage, .screen {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }
+
+.screen { position: relative; }
 
 #game {
   display: block;
@@ -49,9 +51,9 @@ html, body {
 }
 
 .buttons {
-  position: absolute;
-  right: 2%;
-  bottom: 4%;
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
   display: flex;
   gap: 10px;
 }
@@ -74,9 +76,9 @@ html, body {
 .icon-btn:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
 
 .help {
-  position: absolute;
-  left: 2%;
-  bottom: 5%;
+  position: fixed;
+  left: 16px;
+  bottom: 28px;
   right: 130px;
   margin: 0;
   font-size: max(13px, calc(var(--hud-size) * 0.6));
