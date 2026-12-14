@@ -1,0 +1,28 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { MOCHI, MOCHI_PALETTE, OBSTACLES, OBSTACLE_PALETTE } from '../src/sprites.js';
+import { OBSTACLE_TYPES, PLAYER_W, PLAYER_H } from '../src/game.js';
+
+function check(name, rows, palette) {
+  const w = rows[0].length;
+  rows.forEach((r, i) => assert.equal(r.length, w, `${name} row ${i} width`));
+  for (const ch of rows.join('')) {
+    if (ch !== '.') assert.ok(ch in palette, `${name} uses unknown colour key ${ch}`);
+  }
+}
+
+test('Mochi frames are 16x16 and use her palette', () => {
+  for (const [frame, rows] of Object.entries(MOCHI)) {
+    check(`mochi.${frame}`, rows, MOCHI_PALETTE);
+    assert.equal(rows.length, PLAYER_H);
+    assert.equal(rows[0].length, PLAYER_W);
+  }
+});
+
+test('obstacle sprites match their game sizes', () => {
+  for (const [type, rows] of Object.entries(OBSTACLES)) {
+    check(type, rows, OBSTACLE_PALETTE);
+    assert.equal(rows.length, OBSTACLE_TYPES[type].h);
+    assert.equal(rows[0].length, OBSTACLE_TYPES[type].w);
+  }
+});
