@@ -31,6 +31,14 @@ export const COIN_POINTS = 10;
 export const MAX_MULTIPLIER = 5;
 export const CLEARS_PER_LEVEL = 3; // obstacles cleared in a row to raise the multiplier
 
+// Power-ups: how long each lasts once picked up, in seconds.
+export const POWER_TIME = { shield: 12, magnet: 8, double: 8, feather: 10 };
+export const POWER_KINDS = Object.keys(POWER_TIME);
+export const POWER_SIZE = 10;
+export const POWER_CHANCE = 0.16; // chance an obstacle brings a power-up after it
+export const MAGNET_RANGE = 48;
+export const MAGNET_PULL = 160; // px / s
+
 export const START_LIVES = 3;
 export const INVULN_TIME = 1.4; // seconds of blinking after a hit
 
@@ -52,10 +60,13 @@ export function createGame(rng = Math.random) {
       y: GROUND_Y - PLAYER_H,
       vy: 0,
       onGround: true,
+      airJumped: false,
       hurtTime: 0,
     },
     obstacles: [],
     coinItems: [],
+    powerItems: [],
+    power: { shield: 0, magnet: 0, double: 0, feather: 0 }, // seconds left
     nextSpawn: 90, // px of travel until the next obstacle
     events: [], // one-shot events for sound/effects: 'jump' | 'hit' | 'over'
   };
@@ -67,6 +78,11 @@ export function score(state) {
 
 export function multiplier(state) {
   return Math.min(MAX_MULTIPLIER, 1 + Math.floor(state.streak / CLEARS_PER_LEVEL));
+}
+
+// Everything that scales points: the streak multiplier and double points.
+export function pointsFactor(state) {
+  return multiplier(state) * (state.power.double > 0 ? 2 : 1);
 }
 
 export function start(state) {
@@ -83,6 +99,12 @@ export function jump(state) {
   if (p.onGround) {
     p.vy = JUMP_VELOCITY;
     p.onGround = false;
+    p.airJumped = false;
+    state.events.push('jump');
+  } else if (state.power.feather > 0 && !p.airJumped) {
+    // The feather gives one extra hop in mid-air.
+    p.vy = JUMP_VELOCITY * 0.85;
+    p.airJumped = true;
     state.events.push('jump');
   }
   return state;
@@ -135,6 +157,42 @@ export function spawnObstacle(state) {
   const o = { type, x: state.viewW + 4, y: GROUND_Y - h, w, h, cleared: false, hit: false };
   state.obstacles.push(o);
   spawnCoins(state, o);
+  if (state.rng() < POWER_CHANCE) spawnPower(state, o);
+  return state;
+}
+
+// A floating bubble after the obstacle, high enough that you hop to grab it.
+export function spawnPower(state, o) {
+  const kind = POWER_KINDS[Math.floor(state.rng() * POWER_KINDS.length) % POWER_KINDS.length];
+  state.powerItems.push({ kind, x: o.x + o.w + 44, y: GROUND_Y - 34 });
+  return state;
+}
+
+export function collectPowers(state) {
+  const p = state.player;
+  const box = { x: p.x, y: p.y, w: PLAYER_W, h: PLAYER_H };
+  state.powerItems = state.powerItems.filter((it) => {
+    if (!overlaps(box, { x: it.x, y: it.y, w: POWER_SIZE, h: POWER_SIZE })) return true;
+    state.power[it.kind] = POWER_TIME[it.kind];
+    state.events.push('power', `power:${it.kind}`);
+    return false;
+  });
+  return state;
+}
+
+// The magnet drags nearby coins toward Berry.
+export function pullCoins(state, dt) {
+  if (state.power.magnet <= 0) return state;
+  const p = state.player;
+  const cx = p.x + PLAYER_W / 2, cy = p.y + PLAYER_H / 2;
+  for (const c of state.coinItems) {
+    const dx = cx - (c.x + COIN_SIZE / 2), dy = cy - (c.y + COIN_SIZE / 2);
+    const d = Math.hypot(dx, dy);
+    if (d > MAGNET_RANGE || d === 0) continue;
+    const step = Math.min(d, MAGNET_PULL * dt);
+    c.x += (dx / d) * step;
+    c.y += (dy / d) * step;
+  }
   return state;
 }
 
@@ -158,6 +216,8 @@ export function updateObstacles(state, dt) {
   const move = state.speed * dt;
   for (const o of state.obstacles) o.x -= move;
   for (const c of state.coinItems) c.x -= move;
+  for (const it of state.powerItems) it.x -= move;
+  state.powerItems = state.powerItems.filter((it) => it.x + POWER_SIZE > -4);
   state.obstacles = state.obstacles.filter((o) => o.x + o.w > -4);
   state.coinItems = state.coinItems.filter((c) => c.x + COIN_SIZE > -4);
   state.nextSpawn -= move;
@@ -187,6 +247,13 @@ export function checkCollisions(state) {
   const hit = state.obstacles.find((o) => overlaps(hb, obstacleHitbox(o)));
   if (!hit) return state;
   hit.hit = true;
+  if (state.power.shield > 0) {
+    // The shield pops instead of Berry losing a heart, and keeps the streak.
+    state.power.shield = 0;
+    state.invuln = 1;
+    state.events.push('shield');
+    return state;
+  }
   state.streak = 0;
   state.lives -= 1;
   state.player.hurtTime = 0.4;
@@ -210,7 +277,7 @@ export function collectCoins(state) {
   const got = before - state.coinItems.length;
   if (got > 0) {
     state.coins += got;
-    state.points += got * COIN_POINTS * multiplier(state);
+    state.points += got * COIN_POINTS * pointsFactor(state);
     state.events.push('coin');
   }
   return state;
@@ -237,13 +304,16 @@ export function update(state, dt) {
   const before = score(state);
   const travelled = state.speed * dt;
   state.distance += travelled;
-  state.points += (travelled / 4) * multiplier(state);
+  state.points += (travelled / 4) * pointsFactor(state);
+  for (const k of POWER_KINDS) state.power[k] = Math.max(0, state.power[k] - dt);
   state.invuln = Math.max(0, state.invuln - dt);
   state.player.hurtTime = Math.max(0, state.player.hurtTime - dt);
   updatePlayer(state, dt);
   updateObstacles(state, dt);
   checkCollisions(state);
+  pullCoins(state, dt);
   collectCoins(state);
+  collectPowers(state);
   countClears(state);
   if (Math.floor(score(state) / 100) > Math.floor(before / 100)) state.events.push('milestone');
   return state;
