@@ -7,6 +7,8 @@ const screen = document.getElementById('screen');
 const scoreEl = document.getElementById('score');
 const hiEl = document.getElementById('hi');
 const messageEl = document.getElementById('message');
+const titleEl = document.getElementById('title');
+const promptEl = document.getElementById('prompt');
 
 const state = createGame();
 let hiScore = 0;
@@ -48,10 +50,12 @@ function updateHud() {
   hiEl.textContent = `HI ${pad(hiScore)}`;
   if (state.mode === 'ready') {
     messageEl.hidden = false;
-    messageEl.textContent = 'PRESS SPACE TO HOP';
+    titleEl.textContent = 'MOCHI RUN';
+    promptEl.textContent = 'PRESS SPACE TO HOP';
   } else if (state.mode === 'over') {
     messageEl.hidden = false;
-    messageEl.textContent = 'GAME OVER\nPRESS SPACE TO TRY AGAIN';
+    titleEl.textContent = 'OOPS!';
+    promptEl.textContent = `SCORE ${pad(s)}\nPRESS SPACE TO TRY AGAIN`;
   } else {
     messageEl.hidden = true;
   }
