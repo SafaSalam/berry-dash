@@ -35,7 +35,7 @@ export function fxForEvent(fx, ev, state) {
         life: 0.45, max: 0.45, color: ev === 'shield' ? '#7fc8f0' : '#ff6f9a', size: 2, ground: false,
       };
     });
-  } else if (ev === 'power' || ev.startsWith('card:') || ev === 'combo') {
+  } else if (ev.startsWith('power') || ev.startsWith('card:') || ev === 'combo') {
     burst(fx, 10, (i) => {
       const a = (i / 10) * Math.PI * 2;
       return {
