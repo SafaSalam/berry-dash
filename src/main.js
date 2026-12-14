@@ -35,6 +35,8 @@ const stageEl = document.querySelector('.stage');
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
 const state = createGame();
 let hiScore = loadHiScore(storage);
+// For local testing only: open the page with ?debug to reach the game state.
+if (new URLSearchParams(location.search).has('debug')) window.berryDebug = state;
 
 const pad = (n) => String(n).padStart(5, '0');
 
