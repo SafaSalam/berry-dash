@@ -1,5 +1,5 @@
 import {
-  createGame, start, jump, releaseJump, update, score, togglePause, pause, viewWidthFor, VIEW_H, GROUND_Y,
+  createGame, start, jump, releaseJump, update, score, multiplier, togglePause, pause, viewWidthFor, VIEW_H, GROUND_Y,
 } from './game.js';
 import { render } from './render.js';
 import { loadHiScore, saveHiScore } from './storage.js';
@@ -10,6 +10,9 @@ const ctx = canvas.getContext('2d');
 const screen = document.getElementById('screen');
 const scoreEl = document.getElementById('score');
 const hiEl = document.getElementById('hi');
+const coinsEl = document.getElementById('coins');
+const comboEl = document.getElementById('combo');
+let shownCombo = 1;
 const messageEl = document.getElementById('message');
 const titleEl = document.getElementById('title');
 const promptEl = document.getElementById('prompt');
@@ -116,6 +119,17 @@ function updateHud() {
   if (s > hiScore) hiScore = s;
   scoreEl.textContent = pad(s);
   hiEl.textContent = `HI ${pad(hiScore)}`;
+  coinsEl.textContent = String(state.coins).padStart(3, '0');
+  const m = multiplier(state);
+  if (m !== shownCombo) {
+    shownCombo = m;
+    comboEl.hidden = m <= 1;
+    comboEl.textContent = `x${m}`;
+    // Restart the pop animation each time the multiplier goes up.
+    comboEl.style.animation = 'none';
+    void comboEl.offsetWidth;
+    comboEl.style.animation = '';
+  }
   if (state.mode === 'ready') showMessage('BERRY DASH', 'PRESS SPACE TO HOP');
   else if (state.mode === 'paused') showMessage('PAUSED', 'PRESS SPACE OR P TO KEEP GOING');
   else if (state.mode === 'over') showMessage('OOPS!', `SCORE ${pad(s)}\nPRESS SPACE TO TRY AGAIN`);
