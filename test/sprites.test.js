@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MOCHI, MOCHI_PALETTE, OBSTACLES, OBSTACLE_PALETTE, CLOUD, CLOUD_PALETTE, HEART, HEART_FULL, HEART_EMPTY,
+  BERRY, BERRY_PALETTE, OBSTACLES, OBSTACLE_PALETTE, CLOUD, CLOUD_PALETTE, HEART, HEART_FULL, HEART_EMPTY,
 } from '../src/sprites.js';
 import { OBSTACLE_TYPES, PLAYER_W, PLAYER_H } from '../src/game.js';
 
@@ -13,9 +13,9 @@ function check(name, rows, palette) {
   }
 }
 
-test('Mochi frames are 16x16 and use her palette', () => {
-  for (const [frame, rows] of Object.entries(MOCHI)) {
-    check(`mochi.${frame}`, rows, MOCHI_PALETTE);
+test('Berry frames are 16x16 and use her palette', () => {
+  for (const [frame, rows] of Object.entries(BERRY)) {
+    check(`berry.${frame}`, rows, BERRY_PALETTE);
     assert.equal(rows.length, PLAYER_H);
     assert.equal(rows[0].length, PLAYER_W);
   }

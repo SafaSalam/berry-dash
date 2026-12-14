@@ -1,4 +1,4 @@
-// Pure game logic for Mochi Run. No DOM access here, so it can be unit tested.
+// Pure game logic for Berry Dash. No DOM access here, so it can be unit tested.
 
 export const VIEW_W = 200;
 export const VIEW_H = 100;
