@@ -7,6 +7,8 @@ import { play, isMuted, setMuted } from './sound.js';
 import { POWER_LABEL } from './sprites.js';
 import { cardById, addCard, loadAlbum, saveAlbum, RARITY } from './cards.js';
 import { renderAlbum } from './album-ui.js';
+import { cleanName, loadName, saveName, rankFor } from './leaderboard.js';
+import { createBoard, localBoard } from './board-backend.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -38,6 +40,11 @@ const storage = (() => { try { return window.localStorage; } catch { return null
 const state = createGame();
 let hiScore = loadHiScore(storage);
 let album = loadAlbum(storage);
+let playerName = loadName(storage);
+// Start with this browser's board; switch to the shared one if the page is hosted.
+let board = localBoard(storage);
+const boardReady = createBoard(storage).then((b) => { board = b; return b; });
+let lastRank = null; // rank of the run that just ended, once known
 // For local testing only: open the page with ?debug to reach the game state.
 if (new URLSearchParams(location.search).has('debug')) window.berryDebug = state;
 
@@ -76,6 +83,7 @@ document.addEventListener('fullscreenchange', () => {
 if (!document.fullscreenEnabled) fullBtn.hidden = true;
 
 function press() {
+  if (!playerName) { openName(); return; }
   if (state.mode === 'playing') jump(state);
   else if (state.mode === 'paused') togglePause(state);
   else { start(state); jump(state); }
@@ -104,14 +112,113 @@ function openPanel(dialog, fill) {
 const openAlbum = () => openPanel(albumDialog, () =>
   renderAlbum(document.getElementById('album-grid'), document.getElementById('album-count'), album));
 document.getElementById('open-album').addEventListener('click', openAlbum);
+
+// Player name
+const nameDialog = document.getElementById('name-dialog');
+const nameInput = document.getElementById('name-input');
+const nameHint = document.getElementById('name-hint');
+const playerEl = document.getElementById('player');
+function showPlayer() {
+  playerEl.hidden = !playerName;
+  playerEl.textContent = playerName ? `Playing as ${playerName}` : '';
+}
+function openName() {
+  openPanel(nameDialog, () => {
+    nameInput.value = playerName;
+    nameHint.classList.remove('error');
+    nameHint.textContent = 'Up to 12 letters, numbers, spaces, - or _.';
+  });
+  nameInput.focus();
+}
+document.getElementById('name-form').addEventListener('submit', (e) => {
+  const name = cleanName(nameInput.value);
+  if (!name) {
+    e.preventDefault();
+    nameHint.classList.add('error');
+    nameHint.textContent = 'Please type a name with at least one letter or number.';
+    nameInput.focus();
+    return;
+  }
+  playerName = name;
+  saveName(storage, name);
+  showPlayer();
+});
+// Without a name the dialog can't be dismissed, so nobody plays anonymously.
+nameDialog.addEventListener('cancel', (e) => { if (!playerName) e.preventDefault(); });
+document.getElementById('open-name').addEventListener('click', openName);
+showPlayer();
+if (!playerName) openName();
+
+// Leaderboard
+const boardDialog = document.getElementById('board-dialog');
+const boardList = document.getElementById('board-list');
+const boardNote = document.getElementById('board-note');
+function isMe(entry, b) {
+  return b.kind === 'shared' ? entry.id === b.myId : entry.name.toLowerCase() === playerName.toLowerCase();
+}
+function fillBoard(entries, b) {
+  boardNote.textContent = b.kind === 'shared'
+    ? (b.canWrite === false
+      ? 'Everyone with this link. You can view scores; ask the owner for Contributor access to post yours.'
+      : 'Everyone playing from this link. Your best run counts.')
+    : 'Best runs on this device.';
+  if (!entries.length) {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = 'No scores yet. Be the first!';
+    boardList.replaceChildren(li);
+    return;
+  }
+  boardList.replaceChildren(...entries.map((e) => {
+    const li = document.createElement('li');
+    if (isMe(e, b)) li.className = 'me';
+    const who = document.createElement('span');
+    who.className = 'who';
+    who.textContent = e.name;
+    const pts = document.createElement('span');
+    pts.className = 'pts';
+    pts.textContent = pad(e.score);
+    li.append(who, pts);
+    return li;
+  }));
+}
+async function openBoard() {
+  openPanel(boardDialog, () => { boardNote.textContent = 'Loading scores…'; boardList.replaceChildren(); });
+  try {
+    const b = await boardReady;
+    fillBoard(await b.top(), b);
+  } catch {
+    boardNote.textContent = "Couldn't load scores right now. Try again in a moment.";
+  }
+}
+document.getElementById('open-board').addEventListener('click', openBoard);
+
+async function submitRun() {
+  const entry = { name: playerName, score: score(state), coins: state.coins, at: new Date().toISOString() };
+  lastRank = null;
+  try {
+    const b = await boardReady;
+    const top = await b.submit(entry);
+    lastRank = rankFor(top.filter((e) => !isMe(e, b)), entry.score);
+  } catch {
+    // The score still counts locally as the high score.
+  }
+}
 for (const d of document.querySelectorAll('dialog')) {
-  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+  d.addEventListener('click', (e) => {
+    if (d.id === 'name-dialog' && !playerName) return; // a name is needed first
+    if (e.target === d || e.target.closest('[data-close]')) d.close();
+  });
 }
 
 window.addEventListener('keydown', (e) => {
   if (anyPanelOpen()) return; // let panels use the keyboard normally
   if (e.code === 'KeyA' && !e.repeat && state.mode !== 'playing') {
     openAlbum();
+  } else if (e.code === 'KeyL' && !e.repeat && state.mode !== 'playing') {
+    openBoard();
+  } else if (e.code === 'KeyN' && !e.repeat && state.mode !== 'playing') {
+    openName();
   } else if (DUCK_KEYS.has(e.code)) {
     e.preventDefault();
     setDuck(state, true);
@@ -184,7 +291,10 @@ function updateHud() {
   }
   if (state.mode === 'ready') showMessage('BERRY DASH', 'PRESS SPACE TO HOP');
   else if (state.mode === 'paused') showMessage('PAUSED', 'PRESS SPACE OR P TO KEEP GOING');
-  else if (state.mode === 'over') showMessage('OOPS!', `SCORE ${pad(s)}\nPRESS SPACE TO TRY AGAIN`);
+  else if (state.mode === 'over') {
+    const rank = lastRank && lastRank <= 10 ? ` · RANK #${lastRank}` : '';
+    showMessage('OOPS!', `SCORE ${pad(s)}${rank}\nPRESS SPACE TO TRY AGAIN`);
+  }
   else messageEl.hidden = true;
 }
 
@@ -205,7 +315,10 @@ function handleEvents() {
     if (ev.startsWith('power:')) toast(`${POWER_LABEL[ev.slice(6)]}!`);
     if (ev === 'shield') toast('Shield saved you!');
     if (ev.startsWith('card:')) gotCard(ev.slice(5));
-    if (ev === 'over') saveHiScore(storage, hiScore);
+    if (ev === 'over') {
+      saveHiScore(storage, hiScore);
+      submitRun();
+    }
   }
   state.events.length = 0;
 }
