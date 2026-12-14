@@ -280,6 +280,26 @@ export function drawCardItems(ctx, state) {
   }
 }
 
+// Other players, see-through, with their name above.
+export function drawGhosts(ctx, state, list) {
+  if (!list?.length) return;
+  ctx.save();
+  ctx.font = '5px "Pixelify Sans", monospace';
+  ctx.textAlign = 'center';
+  for (const g of list) {
+    const x = snap(state.player.x + g.dx);
+    if (x < -20 || x > W + 4) continue;
+    const ground = g.y >= GROUND_Y - PLAYER_H - 0.5;
+    const frame = g.duck && ground ? 'duck' : !ground ? 'stand' : Math.floor(state.time * 8) % 2 ? 'runA' : 'runB';
+    ctx.globalAlpha = 0.5;
+    ctx.drawImage(berryCanvas(frame, g.skin), x, snap(g.y));
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = PLUM;
+    ctx.fillText(g.name, x + PLAYER_W / 2, snap(g.y) - 2);
+  }
+  ctx.restore();
+}
+
 function drawParticles(ctx, fx) {
   for (const q of fx.particles) {
     // Fade by thinning out: skip every other frame near the end.
@@ -289,7 +309,7 @@ function drawParticles(ctx, fx) {
 }
 
 // k is the number of backing pixels per logical pixel.
-export function render(ctx, state, fx = null, k = 1) {
+export function render(ctx, state, fx = null, k = 1, ghostList = []) {
   W = state.viewW;
   K = k;
   ctx.setTransform(K, 0, 0, K, 0, 0);
@@ -302,6 +322,7 @@ export function render(ctx, state, fx = null, k = 1) {
   drawCoins(ctx, state);
   drawPowerItems(ctx, state);
   drawCardItems(ctx, state);
+  drawGhosts(ctx, state, ghostList);
   drawBerry(ctx, state);
   drawShield(ctx, state);
   if (fx) drawParticles(ctx, fx);
