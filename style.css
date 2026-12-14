@@ -1,7 +1,8 @@
 :root {
   --plum: #6b3f5e;
   --cream: #fff6f1;
-  --frame: #ffb3cc;
+  --pink: #ff6f9a;
+  --hud-size: 20px;
 }
 
 * { box-sizing: border-box; }
@@ -9,51 +10,26 @@
 html, body {
   margin: 0;
   height: 100%;
-  background: var(--cream);
+  overflow: hidden;
+  background: #fff4ef;
   color: var(--plum);
   font-family: 'Pixelify Sans', monospace;
 }
 
+/* The game fills the window; the canvas keeps the screen's shape. */
 .stage {
-  min-height: 100%;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 20px;
-  padding: 16px;
-}
-
-.help {
-  margin: 0;
-  font-size: 14px;
-  text-align: center;
-  color: #7a5470;
-}
-
-.mute {
-  position: absolute;
-  right: 3%;
-  bottom: 4%;
-  width: 44px;
-  height: 44px;
+  position: fixed;
+  inset: 0;
   display: grid;
   place-items: center;
-  padding: 0;
-  border: 0;
-  background: #fff6f1;
-  color: var(--plum);
-  box-shadow: 0 0 0 2px var(--plum);
-  cursor: pointer;
+  background: linear-gradient(#ffd6e4 0 60%, #ffe1b8 60%);
 }
-
-.mute svg { width: 20px; height: 20px; }
-.mute:focus-visible { outline: 3px solid #ff6f9a; outline-offset: 2px; }
 
 .screen {
   position: relative;
-  box-shadow: 0 0 0 4px var(--frame), 0 0 0 8px var(--plum);
-  touch-action: manipulation;
+  touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
 }
 
 #game {
@@ -65,25 +41,60 @@ html, body {
 .hud {
   position: absolute;
   top: 3%;
-  left: 3%;
   right: 3%;
   display: flex;
-  justify-content: flex-end;
   gap: 1.5em;
-  font-size: var(--hud-size, 20px);
+  font-size: var(--hud-size);
   text-shadow: 2px 2px 0 #fff;
 }
+
+.buttons {
+  position: absolute;
+  right: 2%;
+  bottom: 4%;
+  display: flex;
+  gap: 10px;
+}
+
+.icon-btn {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: var(--cream);
+  color: var(--plum);
+  box-shadow: 0 0 0 2px var(--plum);
+  cursor: pointer;
+  font: inherit;
+}
+
+.icon-btn svg { width: 20px; height: 20px; }
+.icon-btn:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
+
+.help {
+  position: absolute;
+  left: 2%;
+  bottom: 5%;
+  right: 130px;
+  margin: 0;
+  font-size: max(13px, calc(var(--hud-size) * 0.6));
+  color: var(--plum);
+}
+
+.playing .help { display: none; }
 
 .message {
   position: absolute;
   left: 0;
   right: 0;
-  top: 26%;
+  top: 22%;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.4em;
-  font-size: var(--hud-size, 20px);
+  font-size: var(--hud-size);
   text-shadow: 2px 2px 0 #fff;
   pointer-events: none;
 }
@@ -92,10 +103,10 @@ html, body {
 
 .title {
   margin: 0;
-  font-size: 2.2em;
+  font-size: 2.4em;
   font-weight: 600;
   letter-spacing: 0.06em;
-  color: #ff6f9a;
+  color: var(--pink);
   text-shadow: 0.08em 0.08em 0 var(--plum);
 }
 
