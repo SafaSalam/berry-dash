@@ -123,3 +123,49 @@ export function updateObstacles(state, dt) {
   }
   return state;
 }
+
+// Hitboxes are a little smaller than the sprites so near misses feel fair.
+export function playerHitbox(p) {
+  return { x: p.x + 4, y: p.y + 2, w: PLAYER_W - 7, h: PLAYER_H - 3 };
+}
+
+export function obstacleHitbox(o) {
+  return { x: o.x + 1, y: o.y + 1, w: o.w - 2, h: o.h - 1 };
+}
+
+export function overlaps(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+export function checkCollisions(state) {
+  if (state.invuln > 0) return state;
+  const hb = playerHitbox(state.player);
+  const hit = state.obstacles.some((o) => overlaps(hb, obstacleHitbox(o)));
+  if (!hit) return state;
+  state.lives -= 1;
+  state.player.hurtTime = 0.4;
+  if (state.lives <= 0) {
+    state.lives = 0;
+    state.mode = 'over';
+    state.events.push('over');
+  } else {
+    state.invuln = INVULN_TIME;
+    state.events.push('hit');
+  }
+  return state;
+}
+
+// Advance the whole game by dt seconds.
+export function update(state, dt) {
+  if (state.mode !== 'playing') return state;
+  dt = Math.min(dt, 1 / 20); // avoid tunnelling after a long frame
+  state.time += dt;
+  state.speed = Math.min(MAX_SPEED, state.speed + SPEED_RAMP * dt);
+  state.distance += state.speed * dt;
+  state.invuln = Math.max(0, state.invuln - dt);
+  state.player.hurtTime = Math.max(0, state.player.hurtTime - dt);
+  updatePlayer(state, dt);
+  updateObstacles(state, dt);
+  checkCollisions(state);
+  return state;
+}
