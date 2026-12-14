@@ -73,7 +73,7 @@ screen.addEventListener('pointerdown', (e) => {
 screen.addEventListener('pointerup', () => releaseJump(state));
 muteBtn.addEventListener('click', toggleMute);
 
-// Don't let Mochi run into things while nobody is looking.
+// Don't let Berry run into things while nobody is looking.
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(state); });
 window.addEventListener('blur', () => pause(state));
 
@@ -88,7 +88,7 @@ function updateHud() {
   if (s > hiScore) hiScore = s;
   scoreEl.textContent = pad(s);
   hiEl.textContent = `HI ${pad(hiScore)}`;
-  if (state.mode === 'ready') showMessage('MOCHI RUN', 'PRESS SPACE TO HOP');
+  if (state.mode === 'ready') showMessage('BERRY RUN', 'PRESS SPACE TO HOP');
   else if (state.mode === 'paused') showMessage('PAUSED', 'PRESS SPACE OR P TO KEEP GOING');
   else if (state.mode === 'over') showMessage('OOPS!', `SCORE ${pad(s)}\nPRESS SPACE TO TRY AGAIN`);
   else messageEl.hidden = true;

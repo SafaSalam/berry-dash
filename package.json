@@ -1,7 +1,7 @@
 {
-  "name": "mochi-run",
+  "name": "berry-dash",
   "version": "0.1.0",
-  "description": "A cute pixel-art endless runner starring Mochi the pink dino.",
+  "description": "A cute pixel-art endless runner starring Berry the pink dino.",
   "type": "module",
   "private": true,
   "scripts": {

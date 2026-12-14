@@ -1,6 +1,6 @@
-# Mochi Run 🍓
+# Berry Dash 🍓
 
-A cute pixel-art endless runner. Help Mochi, a round pink dino, hop over candy
+A cute pixel-art endless runner. Help Berry, a round pink dino, hop over candy
 mushrooms and flowering cacti in the pastel **Strawberry Milk** world.
 
 ## How to play
@@ -12,7 +12,7 @@ mushrooms and flowering cacti in the pastel **Strawberry Milk** world.
 | Pause | P (the game also pauses when you switch tabs) |
 | Mute | M, or the speaker button |
 
-Mochi has three hearts. Bumping into something costs one heart and makes her
+Berry has three hearts. Bumping into something costs one heart and makes her
 blink for a moment. The run speeds up as you go, and a little chime plays every
 100 points. Your best score is saved in the browser.
 

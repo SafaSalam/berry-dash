@@ -25,7 +25,7 @@ test('update does nothing until the game starts', () => {
   assert.equal(g.distance, 0);
 });
 
-test('jumping lifts Mochi and gravity brings her back down', () => {
+test('jumping lifts Berry and gravity brings her back down', () => {
   const g = playing();
   jump(g);
   assert.equal(g.player.onGround, false);

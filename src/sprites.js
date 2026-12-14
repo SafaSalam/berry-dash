@@ -3,7 +3,7 @@
 
 export const PLUM = '#6b3f5e';
 
-const MOCHI_BODY = [
+const BERRY_BODY = [
   '........OOOOOO..',
   '.......OPPPPPPO.',
   '.......OPPPPWKO.',
@@ -19,30 +19,30 @@ const MOCHI_BODY = [
   '...OPPPPPPPO....',
 ];
 
-export const MOCHI = {
-  stand: [...MOCHI_BODY,
+export const BERRY = {
+  stand: [...BERRY_BODY,
     '....OPPOOPPO....',
     '....OPO..OPO....',
     '....OOO..OOO....'],
-  runA: [...MOCHI_BODY,
+  runA: [...BERRY_BODY,
     '....OPPOOPPO....',
     '....OOO..OPO....',
     '.........OOO....'],
-  runB: [...MOCHI_BODY,
+  runB: [...BERRY_BODY,
     '....OPPOOPPO....',
     '....OPO..OOO....',
     '....OOO.........'],
   // Dizzy eyes for the moment she bumps into something.
-  hurt: [...MOCHI_BODY.slice(0, 2),
+  hurt: [...BERRY_BODY.slice(0, 2),
     '.......OPPPPKWO.',
     '.......OPPPPWKO.',
-    ...MOCHI_BODY.slice(4),
+    ...BERRY_BODY.slice(4),
     '....OPPOOPPO....',
     '....OPO..OPO....',
     '....OOO..OOO....'],
 };
 
-export const MOCHI_PALETTE = {
+export const BERRY_PALETTE = {
   O: PLUM, P: '#ff9fbf', B: '#ffe3ec', W: '#ffffff', K: PLUM, R: '#ff6f9a',
 };
 

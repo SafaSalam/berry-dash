@@ -1,6 +1,6 @@
 import { VIEW_W, VIEW_H, GROUND_Y } from './game.js';
 import {
-  MOCHI, MOCHI_PALETTE, OBSTACLES, OBSTACLE_PALETTE, PLUM,
+  BERRY, BERRY_PALETTE, OBSTACLES, OBSTACLE_PALETTE, PLUM,
   CLOUD, CLOUD_PALETTE, HEART, HEART_FULL, HEART_EMPTY, SKY_BANDS, SCENE,
 } from './sprites.js';
 import { wrap, hillTop, PARALLAX } from './scenery.js';
@@ -28,7 +28,7 @@ function drawSprite(ctx, key, rows, palette, x, y) {
   ctx.drawImage(spriteCanvas(key, rows, palette), Math.round(x), Math.round(y));
 }
 
-export function mochiFrame(state) {
+export function berryFrame(state) {
   const p = state.player;
   if (p.hurtTime > 0 || state.mode === 'over') return 'hurt';
   if (state.mode !== 'playing' || !p.onGround) return 'stand';
@@ -126,17 +126,17 @@ export function drawObstacles(ctx, state) {
   }
 }
 
-export function drawMochi(ctx, state) {
+export function drawBerry(ctx, state) {
   // Blink while invincible after a hit.
   if (state.invuln > 0 && Math.floor(state.invuln * 10) % 2 === 0) return;
-  const frame = mochiFrame(state);
-  drawSprite(ctx, `mochi.${frame}`, MOCHI[frame], MOCHI_PALETTE, state.player.x, state.player.y);
+  const frame = berryFrame(state);
+  drawSprite(ctx, `berry.${frame}`, BERRY[frame], BERRY_PALETTE, state.player.x, state.player.y);
 }
 
 export function render(ctx, state) {
   ctx.clearRect(0, 0, VIEW_W, VIEW_H);
   drawBackground(ctx, state);
   drawObstacles(ctx, state);
-  drawMochi(ctx, state);
+  drawBerry(ctx, state);
   drawLives(ctx, state);
 }
