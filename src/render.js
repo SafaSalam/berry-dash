@@ -13,6 +13,7 @@ import {
 } from './sprites.js';
 import { wrap, hillTop, PARALLAX, nightness, mixColor, starField } from './scenery.js';
 import { shakeOffset } from './fx.js';
+import { skinById } from './skins.js';
 
 // Turn a pixel map into a small offscreen canvas once, then blit it every frame.
 const cache = new Map();
@@ -203,12 +204,21 @@ export function drawObstacles(ctx, state) {
   }
 }
 
+// Berry's sprite for a frame in a given skin.
+export function berryCanvas(frame, skinId = 'berry') {
+  const skin = skinById(skinId);
+  return spriteCanvas(`berry.${skin.id}.${frame}`, BERRY[frame], { ...BERRY_PALETTE, ...skin.colors });
+}
+
+let skinNow = 'berry';
+export function setSkin(id) { skinNow = id; }
+
 export function drawBerry(ctx, state) {
   // Blink while invincible after a hit.
   if (state.invuln > 0 && Math.floor(state.invuln * 10) % 2 === 0) return;
   const frame = berryFrame(state);
   const p = state.player;
-  const img = spriteCanvas(`berry.${frame}`, BERRY[frame], BERRY_PALETTE);
+  const img = berryCanvas(frame, skinNow);
   // Squash on landing, stretch on take-off, anchored at her feet.
   const s = p.squash ?? 0;
   const w = snap(PLAYER_W * (1 + 0.22 * s)), h = snap(PLAYER_H * (1 - 0.22 * s));

@@ -1,7 +1,9 @@
 import {
   createGame, start, jump, releaseJump, setDuck, update, score, multiplier, togglePause, pause, level, viewWidthFor, VIEW_H, GROUND_Y, STEP,
 } from './game.js';
-import { render, lookFor } from './render.js';
+import { render, lookFor, setSkin } from './render.js';
+import { loadWallet, saveWallet, bankCoins, chooseSkin } from './skins.js';
+import { renderSkins } from './skins-ui.js';
 import { nightness } from './scenery.js';
 import { createFx, fxForEvent, updateFx } from './fx.js';
 import { loadHiScore, saveHiScore } from './storage.js';
@@ -55,6 +57,8 @@ const storage = (() => { try { return window.localStorage; } catch { return null
 const state = createGame();
 let hiScore = loadHiScore(storage);
 let album = loadAlbum(storage);
+let wallet = loadWallet(storage);
+setSkin(wallet.skin);
 let playerName = loadName(storage);
 // Start with this browser's board; switch to the shared one if the page is hosted.
 let board = localBoard(storage);
@@ -133,6 +137,25 @@ function openPanel(dialog, fill) {
 const openAlbum = () => openPanel(albumDialog, () =>
   renderAlbum(document.getElementById('album-grid'), document.getElementById('album-count'), album));
 document.getElementById('open-album').addEventListener('click', openAlbum);
+
+// Skin shop
+const skinsDialog = document.getElementById('skins-dialog');
+function fillSkins() {
+  renderSkins(document.getElementById('skins-grid'), document.getElementById('wallet-count'), wallet, album, (id) => {
+    const next = chooseSkin(wallet, id, album);
+    if (next === wallet) return;
+    if (next.coins < wallet.coins) play('power'); else play('coin');
+    setWallet(next);
+    fillSkins();
+  });
+}
+function setWallet(next) {
+  wallet = next;
+  setSkin(wallet.skin);
+  saveWallet(storage, wallet);
+}
+const openSkins = () => openPanel(skinsDialog, fillSkins);
+document.getElementById('open-skins').addEventListener('click', openSkins);
 
 // Player name
 const nameDialog = document.getElementById('name-dialog');
@@ -238,6 +261,8 @@ window.addEventListener('keydown', (e) => {
     openAlbum();
   } else if (e.code === 'KeyL' && !e.repeat && state.mode !== 'playing') {
     openBoard();
+  } else if (e.code === 'KeyK' && !e.repeat && state.mode !== 'playing') {
+    openSkins();
   } else if (e.code === 'KeyN' && !e.repeat && state.mode !== 'playing') {
     openName();
   } else if (DUCK_KEYS.has(e.code)) {
@@ -340,6 +365,7 @@ function handleEvents() {
     if (ev.startsWith('card:')) gotCard(ev.slice(5));
     if (ev === 'over') {
       saveHiScore(storage, hiScore);
+      if (state.coins > 0) setWallet(bankCoins(wallet, state.coins));
       submitRun();
     }
   }
