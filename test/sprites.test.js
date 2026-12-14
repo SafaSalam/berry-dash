@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MOCHI, MOCHI_PALETTE, OBSTACLES, OBSTACLE_PALETTE } from '../src/sprites.js';
+import {
+  MOCHI, MOCHI_PALETTE, OBSTACLES, OBSTACLE_PALETTE, CLOUD, CLOUD_PALETTE, HEART, HEART_FULL, HEART_EMPTY,
+} from '../src/sprites.js';
 import { OBSTACLE_TYPES, PLAYER_W, PLAYER_H } from '../src/game.js';
 
 function check(name, rows, palette) {
@@ -25,4 +27,10 @@ test('obstacle sprites match their game sizes', () => {
     assert.equal(rows.length, OBSTACLE_TYPES[type].h);
     assert.equal(rows[0].length, OBSTACLE_TYPES[type].w);
   }
+});
+
+test('scenery sprites are rectangular and fully coloured', () => {
+  check('cloud', CLOUD, CLOUD_PALETTE);
+  check('heart', HEART, HEART_FULL);
+  check('heart-empty', HEART, HEART_EMPTY);
 });
