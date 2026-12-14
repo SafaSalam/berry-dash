@@ -154,6 +154,17 @@ export const HEART_EMPTY = { R: '#f3a9c2', W: '#ffd6e4' };
 
 // Strawberry Milk scene colours, top of the sky to the ground.
 export const SKY_BANDS = ['#ffd6e4', '#ffdfe9', '#ffe8ee', '#ffeff1', '#fff4ef'];
+// The same scene after dark: deep plum sky, cool hills, moonlit sand.
+export const NIGHT_BANDS = ['#2a2149', '#34285a', '#43306a', '#563a7a', '#6c4688'];
+export const NIGHT_SCENE = {
+  sun: '#fff0c4',
+  sunCore: '#fff8e2',
+  hillFar: '#5d6a9c',
+  hillNear: '#4c5a8c',
+  ground: '#cdb0c4',
+  groundDot: '#a58aa4',
+  grass: '#5f9f92',
+};
 export const SCENE = {
   sun: '#ffc4a8',
   sunCore: '#ffd8bf',

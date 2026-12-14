@@ -9,8 +9,9 @@ const snap = (v) => Math.round(v * K) / K;
 import {
   BERRY, BERRY_PALETTE, OBSTACLES, OBSTACLE_PALETTE, BEE, BEE_PALETTE, PLUM,
   CLOUD, CLOUD_PALETTE, COIN, COIN_PALETTE, CARD_ITEM, CARD_ITEM_PALETTE, POWERS, POWER_PALETTE, HEART, HEART_FULL, HEART_EMPTY, SKY_BANDS, SCENE,
+  NIGHT_BANDS, NIGHT_SCENE,
 } from './sprites.js';
-import { wrap, hillTop, PARALLAX } from './scenery.js';
+import { wrap, hillTop, PARALLAX, nightness, mixColor, starField } from './scenery.js';
 import { shakeOffset } from './fx.js';
 
 // Turn a pixel map into a small offscreen canvas once, then blit it every frame.
@@ -49,39 +50,91 @@ function px(ctx, color, x, y, w = 1, h = 1) {
   ctx.fillRect(x, y, w, h);
 }
 
-function drawSky(ctx) {
+// Colours for the current time of day, rebuilt only when the step changes.
+let look = null;
+export function lookFor(n) {
+  const step = Math.round(n * 8);
+  if (look?.step === step) return look;
+  const t = step / 8;
+  const scene = {};
+  for (const k of Object.keys(SCENE)) scene[k] = mixColor(SCENE[k], NIGHT_SCENE[k], t);
+  look = { step, night: t, bands: SKY_BANDS.map((c, i) => mixColor(c, NIGHT_BANDS[i], t)), scene };
+  return look;
+}
+
+function drawSky(ctx, bands) {
   const band = 13;
-  SKY_BANDS.forEach((c, i) => px(ctx, c, 0, i * band, W, i === SKY_BANDS.length - 1 ? GROUND_Y : band));
+  bands.forEach((c, i) => px(ctx, c, 0, i * band, W, i === bands.length - 1 ? GROUND_Y : band));
   // Checker dither where two bands meet, for a soft retro gradient.
-  for (let i = 1; i < SKY_BANDS.length; i++) {
-    for (let x = i % 2; x < W; x += 2) px(ctx, SKY_BANDS[i - 1], x, i * band);
+  for (let i = 1; i < bands.length; i++) {
+    for (let x = i % 2; x < W; x += 2) px(ctx, bands[i - 1], x, i * band);
   }
 }
 
-function drawSun(ctx) {
-  const cx = W - 40, cy = 30;
-  for (const [r, c] of [[9, SCENE.sun], [6, SCENE.sunCore]]) {
-    for (let y = -r; y <= r; y++) {
-      const half = Math.floor(Math.sqrt(r * r + r * 0.6 - y * y));
-      px(ctx, c, cx - half, cy + y, half * 2 + 1, 1);
-    }
+function disc(ctx, color, cx, cy, r) {
+  for (let y = -r; y <= r; y++) {
+    const half = Math.floor(Math.sqrt(r * r + r * 0.6 - y * y));
+    px(ctx, color, cx - half, cy + y, half * 2 + 1, 1);
   }
+}
+
+// The sun sinks behind the hills at dusk and the moon rises in its place.
+function drawSunAndMoon(ctx, lk, time) {
+  const n = lk.night;
+  const cx = W - 40;
+  if (n < 1) {
+    const cy = Math.round(30 + n * 60);
+    disc(ctx, SCENE.sun, cx, cy, 9);
+    disc(ctx, SCENE.sunCore, cx, cy, 6);
+  }
+  if (n > 0) {
+    const my = Math.round(100 - n * 76);
+    disc(ctx, NIGHT_SCENE.sun, cx - 16, my, 7);
+    disc(ctx, NIGHT_SCENE.sunCore, cx - 17, my - 1, 4);
+    disc(ctx, lk.bands[1], cx - 12, my - 3, 6); // a bite out of it: a crescent
+  }
+}
+
+let stars = null;
+function drawStars(ctx, lk, distance, time) {
+  if (lk.night <= 0) return;
+  if (!stars || stars.w !== W) stars = { w: W, list: starField(Math.round(W / 6), W, 58) };
+  const drift = distance * 0.02;
+  for (const s of stars.list) {
+    // Stars come out a few at a time as night falls, and twinkle.
+    if (s.twinkle / 6 > lk.night * 1.2) continue;
+    if (Math.sin(time * 3 + s.twinkle * 7) > 0.85) continue;
+    const x = Math.floor(wrap(s.x - drift, W));
+    px(ctx, '#fff6dc', x, s.y);
+    if (s.big) { px(ctx, '#fff6dc', x - 1, s.y); px(ctx, '#fff6dc', x + 1, s.y); px(ctx, '#fff6dc', x, s.y - 1); px(ctx, '#fff6dc', x, s.y + 1); }
+  }
+  // Now and then a shooting star streaks across.
+  if (lk.night < 1) return;
+  const period = 6;
+  const k = Math.floor(time / period);
+  const t = time - k * period;
+  if (t > 0.7) return;
+  const sx = wrap(k * 97, Math.max(1, W - 60)) + 50, sy = 6 + wrap(k * 31, 22);
+  const hx = sx - t * 110, hy = sy + t * 40;
+  for (let i = 0; i < 8; i++) px(ctx, i < 2 ? '#ffffff' : '#ffe6a8', snap(hx + i * 2.2), snap(hy - i * 0.8));
 }
 
 const CLOUD_SLOTS = [[22, 18], [96, 10], [128, 40], [180, 26], [250, 14], [320, 36]];
-function drawClouds(ctx, distance) {
+function drawClouds(ctx, distance, night) {
+  ctx.globalAlpha = 1 - night * 0.55;
   const span = Math.max(W + 40, 380);
   const scroll = distance * PARALLAX.clouds;
   const img = spriteCanvas('cloud', CLOUD, CLOUD_PALETTE);
   for (const [x, y] of CLOUD_SLOTS) {
     ctx.drawImage(img, snap(wrap(x - scroll, span) - 20), y);
   }
+  ctx.globalAlpha = 1;
 }
 
-function drawHills(ctx, distance) {
+function drawHills(ctx, distance, scene) {
   for (const [color, base, amp, period, speed] of [
-    [SCENE.hillFar, 72, 14, 14, PARALLAX.hillFar],
-    [SCENE.hillNear, 77, 9, 9, PARALLAX.hillNear],
+    [scene.hillFar, 72, 14, 14, PARALLAX.hillFar],
+    [scene.hillNear, 77, 9, 9, PARALLAX.hillNear],
   ]) {
     // Whole-pixel hill shape, slid by the fractional part for smooth scrolling.
     const exact = distance * speed;
@@ -94,29 +147,31 @@ function drawHills(ctx, distance) {
   }
 }
 
-function drawGround(ctx, distance) {
-  px(ctx, SCENE.ground, 0, GROUND_Y, W, VIEW_H - GROUND_Y);
+function drawGround(ctx, distance, scene) {
+  px(ctx, scene.ground, 0, GROUND_Y, W, VIEW_H - GROUND_Y);
   px(ctx, PLUM, 0, GROUND_Y, W, 2);
   const scroll = snap(distance * PARALLAX.ground);
   for (let x = -12; x < W + 12; x += 6) {
     const gx = x - wrap(scroll, 6);
-    px(ctx, SCENE.groundDot, gx + 2, GROUND_Y + 5);
-    px(ctx, SCENE.groundDot, gx + 5, GROUND_Y + 10);
-    px(ctx, SCENE.groundDot, gx, GROUND_Y + 15);
+    px(ctx, scene.groundDot, gx + 2, GROUND_Y + 5);
+    px(ctx, scene.groundDot, gx + 5, GROUND_Y + 10);
+    px(ctx, scene.groundDot, gx, GROUND_Y + 15);
   }
   for (let x = 0; x < W + 46; x += 46) {
     const gx = x - wrap(scroll, 46) + 12;
-    px(ctx, SCENE.grass, gx, GROUND_Y - 1, 2, 1);
-    px(ctx, SCENE.grass, gx + 2, GROUND_Y - 2);
+    px(ctx, scene.grass, gx, GROUND_Y - 1, 2, 1);
+    px(ctx, scene.grass, gx + 2, GROUND_Y - 2);
   }
 }
 
 export function drawBackground(ctx, state) {
-  drawSky(ctx);
-  drawSun(ctx);
-  drawClouds(ctx, state.distance);
-  drawHills(ctx, state.distance);
-  drawGround(ctx, state.distance);
+  const lk = lookFor(nightness(state.distance));
+  drawSky(ctx, lk.bands);
+  drawStars(ctx, lk, state.distance, state.time);
+  drawSunAndMoon(ctx, lk, state.time);
+  drawClouds(ctx, state.distance, lk.night);
+  drawHills(ctx, state.distance, lk.scene);
+  drawGround(ctx, state.distance, lk.scene);
 }
 
 export function drawLives(ctx, state) {
