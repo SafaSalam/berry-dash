@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mochi Run</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="stage">
+    <div class="screen" id="screen">
+      <canvas id="game" width="200" height="100" aria-label="Mochi Run game"></canvas>
+      <div class="hud" aria-live="polite">
+        <span id="hi">HI 00000</span>
+        <span id="score">00000</span>
+      </div>
+      <p class="message" id="message">PRESS SPACE TO HOP</p>
+    </div>
+  </main>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

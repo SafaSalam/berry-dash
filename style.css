@@ -1,0 +1,61 @@
+:root {
+  --plum: #6b3f5e;
+  --cream: #fff6f1;
+  --frame: #ffb3cc;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--cream);
+  color: var(--plum);
+  font-family: monospace;
+}
+
+.stage {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.screen {
+  position: relative;
+  box-shadow: 0 0 0 4px var(--frame), 0 0 0 8px var(--plum);
+  touch-action: manipulation;
+  user-select: none;
+}
+
+#game {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.hud {
+  position: absolute;
+  top: 3%;
+  left: 3%;
+  right: 3%;
+  display: flex;
+  justify-content: flex-end;
+  gap: 1.5em;
+  font-size: var(--hud-size, 20px);
+  text-shadow: 2px 2px 0 #fff;
+}
+
+.message {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 38%;
+  margin: 0;
+  text-align: center;
+  font-size: var(--hud-size, 20px);
+  white-space: pre-line;
+  text-shadow: 2px 2px 0 #fff;
+}
+
+.message[hidden] { display: none; }
