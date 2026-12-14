@@ -84,3 +84,42 @@ export function updatePlayer(state, dt) {
   }
   return state;
 }
+
+// Obstacle shapes, sized to match their sprites (see sprites.js).
+export const OBSTACLE_TYPES = {
+  mushroom: { w: 10, h: 8 },
+  cactus: { w: 10, h: 11 },
+  cactusPair: { w: 22, h: 11 },
+};
+
+export function pickObstacleType(rng, speed) {
+  const r = rng();
+  // Wide pairs only show up once the run has picked up speed.
+  if (speed > 100 && r < 0.25) return 'cactusPair';
+  return r < 0.55 ? 'mushroom' : 'cactus';
+}
+
+export function nextGap(rng, speed) {
+  // Faster runs need more room to land and jump again.
+  const min = 60 + speed * 0.45;
+  return min + rng() * 80;
+}
+
+export function spawnObstacle(state) {
+  const type = pickObstacleType(state.rng, state.speed);
+  const { w, h } = OBSTACLE_TYPES[type];
+  state.obstacles.push({ type, x: VIEW_W + 4, y: GROUND_Y - h, w, h });
+  return state;
+}
+
+export function updateObstacles(state, dt) {
+  const move = state.speed * dt;
+  for (const o of state.obstacles) o.x -= move;
+  state.obstacles = state.obstacles.filter((o) => o.x + o.w > -4);
+  state.nextSpawn -= move;
+  if (state.nextSpawn <= 0) {
+    spawnObstacle(state);
+    state.nextSpawn = nextGap(state.rng, state.speed);
+  }
+  return state;
+}
