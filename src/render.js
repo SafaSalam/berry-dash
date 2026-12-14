@@ -2,11 +2,16 @@ import { VIEW_W, VIEW_H, GROUND_Y, POWER_KINDS, POWER_TIME, PLAYER_W, PLAYER_H }
 
 // Current logical width, set from the game state each frame.
 let W = VIEW_W;
+// Backing pixels per logical pixel. Positions snap to 1/K so motion is smooth
+// on big screens while every sprite pixel stays a crisp square.
+let K = 1;
+const snap = (v) => Math.round(v * K) / K;
 import {
   BERRY, BERRY_PALETTE, OBSTACLES, OBSTACLE_PALETTE, BEE, BEE_PALETTE, PLUM,
   CLOUD, CLOUD_PALETTE, COIN, COIN_PALETTE, CARD_ITEM, CARD_ITEM_PALETTE, POWERS, POWER_PALETTE, HEART, HEART_FULL, HEART_EMPTY, SKY_BANDS, SCENE,
 } from './sprites.js';
 import { wrap, hillTop, PARALLAX } from './scenery.js';
+import { shakeOffset } from './fx.js';
 
 // Turn a pixel map into a small offscreen canvas once, then blit it every frame.
 const cache = new Map();
@@ -28,7 +33,7 @@ export function spriteCanvas(key, rows, palette) {
 }
 
 function drawSprite(ctx, key, rows, palette, x, y) {
-  ctx.drawImage(spriteCanvas(key, rows, palette), Math.round(x), Math.round(y));
+  ctx.drawImage(spriteCanvas(key, rows, palette), snap(x), snap(y));
 }
 
 export function berryFrame(state) {
@@ -69,7 +74,7 @@ function drawClouds(ctx, distance) {
   const scroll = distance * PARALLAX.clouds;
   const img = spriteCanvas('cloud', CLOUD, CLOUD_PALETTE);
   for (const [x, y] of CLOUD_SLOTS) {
-    ctx.drawImage(img, Math.round(wrap(x - scroll, span) - 20), y);
+    ctx.drawImage(img, snap(wrap(x - scroll, span) - 20), y);
   }
 }
 
@@ -78,10 +83,13 @@ function drawHills(ctx, distance) {
     [SCENE.hillFar, 72, 14, 14, PARALLAX.hillFar],
     [SCENE.hillNear, 77, 9, 9, PARALLAX.hillNear],
   ]) {
-    const scroll = Math.floor(distance * speed);
-    for (let x = 0; x < W; x++) {
+    // Whole-pixel hill shape, slid by the fractional part for smooth scrolling.
+    const exact = distance * speed;
+    const scroll = Math.floor(exact);
+    const shift = snap(exact - scroll);
+    for (let x = 0; x <= W; x++) {
       const top = hillTop(x, scroll, base, amp, period);
-      px(ctx, color, x, top, 1, GROUND_Y - top);
+      px(ctx, color, x - shift, top, 1.01, GROUND_Y - top);
     }
   }
 }
@@ -89,7 +97,7 @@ function drawHills(ctx, distance) {
 function drawGround(ctx, distance) {
   px(ctx, SCENE.ground, 0, GROUND_Y, W, VIEW_H - GROUND_Y);
   px(ctx, PLUM, 0, GROUND_Y, W, 2);
-  const scroll = Math.floor(distance * PARALLAX.ground);
+  const scroll = snap(distance * PARALLAX.ground);
   for (let x = -12; x < W + 12; x += 6) {
     const gx = x - wrap(scroll, 6);
     px(ctx, SCENE.groundDot, gx + 2, GROUND_Y + 5);
@@ -137,14 +145,19 @@ export function drawBerry(ctx, state) {
   // Blink while invincible after a hit.
   if (state.invuln > 0 && Math.floor(state.invuln * 10) % 2 === 0) return;
   const frame = berryFrame(state);
-  drawSprite(ctx, `berry.${frame}`, BERRY[frame], BERRY_PALETTE, state.player.x, state.player.y);
+  const p = state.player;
+  const img = spriteCanvas(`berry.${frame}`, BERRY[frame], BERRY_PALETTE);
+  // Squash on landing, stretch on take-off, anchored at her feet.
+  const s = p.squash ?? 0;
+  const w = snap(PLAYER_W * (1 + 0.22 * s)), h = snap(PLAYER_H * (1 - 0.22 * s));
+  ctx.drawImage(img, snap(p.x + (PLAYER_W - w) / 2), snap(p.y + PLAYER_H - h), w, h);
 }
 
 export function drawCoins(ctx, state) {
   const img = spriteCanvas('coin', COIN, COIN_PALETTE);
   // A gentle 1 px bob so coins feel alive.
   const bob = Math.floor(state.distance / 10) % 2;
-  for (const c of state.coinItems) ctx.drawImage(img, Math.round(c.x), Math.round(c.y) - bob);
+  for (const c of state.coinItems) ctx.drawImage(img, snap(c.x), snap(c.y) - bob);
 }
 
 export function drawPowerItems(ctx, state) {
@@ -159,13 +172,13 @@ export function drawShield(ctx, state) {
   if (state.power.shield <= 0) return;
   if (state.power.shield < 2 && Math.floor(state.power.shield * 8) % 2 === 0) return;
   const p = state.player;
-  const cx = Math.round(p.x + PLAYER_W / 2), cy = Math.round(p.y + PLAYER_H / 2);
+  const cx = snap(p.x + PLAYER_W / 2), cy = snap(p.y + PLAYER_H / 2);
   const r = 12;
   ctx.fillStyle = '#7fc8f0';
   for (let a = 0; a < 48; a++) {
     if (a % 2) continue;
     const t = (a / 48) * Math.PI * 2;
-    ctx.fillRect(Math.round(cx + Math.cos(t) * r), Math.round(cy + Math.sin(t) * r), 1, 1);
+    ctx.fillRect(snap(cx + Math.cos(t) * r), snap(cy + Math.sin(t) * r), 1, 1);
   }
 }
 
@@ -189,15 +202,29 @@ export function drawCardItems(ctx, state) {
   const bob = Math.floor(state.distance / 12) % 2;
   const glint = Math.floor(state.time * 6) % 4 === 0;
   for (const c of state.cardItems) {
-    const x = Math.round(c.x), y = Math.round(c.y) - bob;
+    const x = snap(c.x), y = snap(c.y) - bob;
     ctx.drawImage(img, x, y);
     if (glint) px(ctx, '#ffffff', x + 9, y - 2, 1, 3), px(ctx, '#ffffff', x + 8, y - 1, 3, 1);
   }
 }
 
-export function render(ctx, state) {
+function drawParticles(ctx, fx) {
+  for (const q of fx.particles) {
+    // Fade by thinning out: skip every other frame near the end.
+    if (q.life < q.max * 0.3 && Math.floor(q.life * 30) % 2) continue;
+    px(ctx, q.color, snap(q.x), snap(q.y), q.size, q.size);
+  }
+}
+
+// k is the number of backing pixels per logical pixel.
+export function render(ctx, state, fx = null, k = 1) {
   W = state.viewW;
+  K = k;
+  ctx.setTransform(K, 0, 0, K, 0, 0);
+  ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, W, VIEW_H);
+  const shake = fx ? shakeOffset(fx) : { x: 0, y: 0 };
+  ctx.translate(shake.x, shake.y);
   drawBackground(ctx, state);
   drawObstacles(ctx, state);
   drawCoins(ctx, state);
@@ -205,6 +232,8 @@ export function render(ctx, state) {
   drawCardItems(ctx, state);
   drawBerry(ctx, state);
   drawShield(ctx, state);
+  if (fx) drawParticles(ctx, fx);
+  ctx.setTransform(K, 0, 0, K, 0, 0);
   drawLives(ctx, state);
   drawPowerBadges(ctx, state);
 }
