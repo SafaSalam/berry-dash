@@ -17,9 +17,37 @@ html, body {
 .stage {
   min-height: 100%;
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
   padding: 16px;
 }
+
+.help {
+  margin: 0;
+  font-size: 14px;
+  text-align: center;
+  color: #7a5470;
+}
+
+.mute {
+  position: absolute;
+  right: 3%;
+  bottom: 4%;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: #fff6f1;
+  color: var(--plum);
+  box-shadow: 0 0 0 2px var(--plum);
+  cursor: pointer;
+}
+
+.mute svg { width: 20px; height: 20px; }
+.mute:focus-visible { outline: 3px solid #ff6f9a; outline-offset: 2px; }
 
 .screen {
   position: relative;
