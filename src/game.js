@@ -169,3 +169,14 @@ export function update(state, dt) {
   checkCollisions(state);
   return state;
 }
+
+export function togglePause(state) {
+  if (state.mode === 'playing') state.mode = 'paused';
+  else if (state.mode === 'paused') state.mode = 'playing';
+  return state;
+}
+
+export function pause(state) {
+  if (state.mode === 'playing') state.mode = 'paused';
+  return state;
+}
