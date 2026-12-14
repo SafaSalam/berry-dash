@@ -1,5 +1,6 @@
 // Pure game logic for Berry Dash. No DOM access here, so it can be unit tested.
 import { pickCard } from './cards.js';
+import { seededRng } from './rng.js';
 
 export const VIEW_W = 200;
 export const VIEW_H = 100;
@@ -47,10 +48,18 @@ export const CARD_CHANCE = 0.07; // chance an obstacle brings a sticker card aft
 export const START_LIVES = 3;
 export const INVULN_TIME = 1.4; // seconds of blinking after a hit
 
-export function createGame(rng = Math.random) {
+// The simulation always advances in steps of this size (see main.js), which
+// keeps motion even and makes a seeded run play out the same everywhere.
+export const STEP = 1 / 240;
+
+// rng builds the course (obstacles, coins, bubbles); lootRng decides what
+// you get when you grab something, so grabbing never changes the course.
+export function createGame(rng = Math.random, lootRng = rng) {
   return {
     mode: 'ready', // 'ready' | 'playing' | 'paused' | 'over'
     rng,
+    lootRng,
+    seed: null,
     viewW: VIEW_W,
     time: 0,
     speed: START_SPEED,
@@ -68,6 +77,7 @@ export function createGame(rng = Math.random) {
       airJumped: false,
       ducking: false,
       hurtTime: 0,
+      squash: 0, // >0 squashed after landing, <0 stretched while taking off
     },
     obstacles: [],
     coinItems: [],
@@ -93,11 +103,19 @@ export function pointsFactor(state) {
   return multiplier(state) * (state.power.double > 0 ? 2 : 1);
 }
 
-export function start(state) {
-  if (state.mode === 'ready' || state.mode === 'over') {
-    const fresh = createGame(state.rng);
-    Object.assign(state, fresh, { mode: 'playing', viewW: state.viewW });
-  }
+// Start a run. With a seed the course is fixed (races); without one it is
+// whatever the game's random source makes.
+export function start(state, seed = null) {
+  if (state.mode !== 'ready' && state.mode !== 'over') return state;
+  // Remember the game's own random sources, so a normal run after a race
+  // goes back to them.
+  const base = state.baseRng ?? state.rng;
+  const baseLoot = state.baseLoot ?? state.lootRng;
+  const rng = seed === null ? base : seededRng(seed);
+  const loot = seed === null ? baseLoot : seededRng((seed ^ 0x9e3779b9) >>> 0);
+  Object.assign(state, createGame(rng, loot), {
+    mode: 'playing', viewW: state.viewW, seed, baseRng: base, baseLoot,
+  });
   return state;
 }
 
@@ -108,6 +126,7 @@ export function jump(state) {
     p.vy = JUMP_VELOCITY;
     p.onGround = false;
     p.airJumped = false;
+    p.squash = -1;
     state.events.push('jump');
   } else if (state.power.feather > 0 && !p.airJumped) {
     // The feather gives one extra hop in mid-air.
@@ -140,10 +159,15 @@ export function updatePlayer(state, dt) {
     const floor = GROUND_Y - PLAYER_H;
     if (p.y >= floor) {
       p.y = floor;
+      // A harder landing squashes more.
+      p.squash = Math.min(1, p.vy / 260);
       p.vy = 0;
       p.onGround = true;
+      state.events.push('land');
     }
   }
+  // Squash and stretch ease back to normal.
+  p.squash -= Math.sign(p.squash) * Math.min(Math.abs(p.squash), dt * 7);
   return state;
 }
 
@@ -198,7 +222,7 @@ export function collectCards(state) {
   const box = { x: p.x, y: p.y, w: PLAYER_W, h: PLAYER_H };
   state.cardItems = state.cardItems.filter((c) => {
     if (!overlaps(box, { x: c.x, y: c.y, w: CARD_W, h: CARD_H })) return true;
-    const id = pickCard(state.rng);
+    const id = pickCard(state.lootRng);
     state.runCards.push(id);
     state.events.push(`card:${id}`);
     return false;
@@ -346,7 +370,7 @@ export function countClears(state) {
 // Advance the whole game by dt seconds.
 export function update(state, dt) {
   if (state.mode !== 'playing') return state;
-  dt = Math.min(dt, 1 / 20); // avoid tunnelling after a long frame
+  dt = Math.min(dt, 1 / 20); // never take a giant step
   state.time += dt;
   state.speed = Math.min(MAX_SPEED, state.speed + SPEED_RAMP * dt);
   const before = score(state);
