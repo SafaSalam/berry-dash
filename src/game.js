@@ -26,6 +26,11 @@ export const START_SPEED = 70; // px / s
 export const MAX_SPEED = 170;
 export const SPEED_RAMP = 2.2; // px / s gained every second
 
+export const COIN_SIZE = 6;
+export const COIN_POINTS = 10;
+export const MAX_MULTIPLIER = 5;
+export const CLEARS_PER_LEVEL = 3; // obstacles cleared in a row to raise the multiplier
+
 export const START_LIVES = 3;
 export const INVULN_TIME = 1.4; // seconds of blinking after a hit
 
@@ -37,6 +42,9 @@ export function createGame(rng = Math.random) {
     time: 0,
     speed: START_SPEED,
     distance: 0,
+    points: 0,
+    coins: 0,
+    streak: 0, // obstacles cleared in a row without a hit
     lives: START_LIVES,
     invuln: 0,
     player: {
@@ -47,13 +55,18 @@ export function createGame(rng = Math.random) {
       hurtTime: 0,
     },
     obstacles: [],
+    coinItems: [],
     nextSpawn: 90, // px of travel until the next obstacle
     events: [], // one-shot events for sound/effects: 'jump' | 'hit' | 'over'
   };
 }
 
 export function score(state) {
-  return Math.floor(state.distance / 4);
+  return Math.floor(state.points);
+}
+
+export function multiplier(state) {
+  return Math.min(MAX_MULTIPLIER, 1 + Math.floor(state.streak / CLEARS_PER_LEVEL));
 }
 
 export function start(state) {
@@ -119,14 +132,34 @@ export function nextGap(rng, speed) {
 export function spawnObstacle(state) {
   const type = pickObstacleType(state.rng, state.speed);
   const { w, h } = OBSTACLE_TYPES[type];
-  state.obstacles.push({ type, x: state.viewW + 4, y: GROUND_Y - h, w, h });
+  const o = { type, x: state.viewW + 4, y: GROUND_Y - h, w, h, cleared: false, hit: false };
+  state.obstacles.push(o);
+  spawnCoins(state, o);
+  return state;
+}
+
+// Coins come in two patterns: an arc that follows a jump over the obstacle,
+// or a row along the ground after it.
+const ARC = [16, 26, 32, 26, 16]; // height of each coin's bottom above the ground
+export function spawnCoins(state, o) {
+  const r = state.rng();
+  const mid = o.x + o.w / 2 - COIN_SIZE / 2;
+  if (r < 0.4) {
+    ARC.forEach((up, i) => state.coinItems.push({ x: mid + (i - 2) * 9, y: GROUND_Y - up - COIN_SIZE }));
+  } else if (r < 0.7) {
+    for (let i = 0; i < 4; i++) {
+      state.coinItems.push({ x: o.x + o.w + 30 + i * 9, y: GROUND_Y - 4 - COIN_SIZE });
+    }
+  }
   return state;
 }
 
 export function updateObstacles(state, dt) {
   const move = state.speed * dt;
   for (const o of state.obstacles) o.x -= move;
+  for (const c of state.coinItems) c.x -= move;
   state.obstacles = state.obstacles.filter((o) => o.x + o.w > -4);
+  state.coinItems = state.coinItems.filter((c) => c.x + COIN_SIZE > -4);
   state.nextSpawn -= move;
   if (state.nextSpawn <= 0) {
     spawnObstacle(state);
@@ -151,8 +184,10 @@ export function overlaps(a, b) {
 export function checkCollisions(state) {
   if (state.invuln > 0) return state;
   const hb = playerHitbox(state.player);
-  const hit = state.obstacles.some((o) => overlaps(hb, obstacleHitbox(o)));
+  const hit = state.obstacles.find((o) => overlaps(hb, obstacleHitbox(o)));
   if (!hit) return state;
+  hit.hit = true;
+  state.streak = 0;
   state.lives -= 1;
   state.player.hurtTime = 0.4;
   if (state.lives <= 0) {
@@ -166,6 +201,33 @@ export function checkCollisions(state) {
   return state;
 }
 
+// Coins are picked up with the full sprite box, which feels generous.
+export function collectCoins(state) {
+  const p = state.player;
+  const box = { x: p.x, y: p.y, w: PLAYER_W, h: PLAYER_H };
+  const before = state.coinItems.length;
+  state.coinItems = state.coinItems.filter((c) => !overlaps(box, { x: c.x, y: c.y, w: COIN_SIZE, h: COIN_SIZE }));
+  const got = before - state.coinItems.length;
+  if (got > 0) {
+    state.coins += got;
+    state.points += got * COIN_POINTS * multiplier(state);
+    state.events.push('coin');
+  }
+  return state;
+}
+
+// An obstacle counts as cleared once it is fully behind Berry without a hit.
+export function countClears(state) {
+  for (const o of state.obstacles) {
+    if (o.cleared || o.hit || o.x + o.w >= state.player.x + 4) continue;
+    o.cleared = true;
+    const before = multiplier(state);
+    state.streak += 1;
+    if (multiplier(state) > before) state.events.push('combo');
+  }
+  return state;
+}
+
 // Advance the whole game by dt seconds.
 export function update(state, dt) {
   if (state.mode !== 'playing') return state;
@@ -173,13 +235,17 @@ export function update(state, dt) {
   state.time += dt;
   state.speed = Math.min(MAX_SPEED, state.speed + SPEED_RAMP * dt);
   const before = score(state);
-  state.distance += state.speed * dt;
-  if (Math.floor(score(state) / 100) > Math.floor(before / 100)) state.events.push('milestone');
+  const travelled = state.speed * dt;
+  state.distance += travelled;
+  state.points += (travelled / 4) * multiplier(state);
   state.invuln = Math.max(0, state.invuln - dt);
   state.player.hurtTime = Math.max(0, state.player.hurtTime - dt);
   updatePlayer(state, dt);
   updateObstacles(state, dt);
   checkCollisions(state);
+  collectCoins(state);
+  countClears(state);
+  if (Math.floor(score(state) / 100) > Math.floor(before / 100)) state.events.push('milestone');
   return state;
 }
 
