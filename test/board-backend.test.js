@@ -74,3 +74,44 @@ test('view-only visitors can still read the shared board', async () => {
   assert.deepEqual(top.map((e) => e.name), ['Ben']);
   delete globalThis.claude;
 });
+
+test('a run that fails to send stays pending and goes up next time', async () => {
+  const { postRun, flushPending, loadPending } = await import('../src/board-backend.js');
+  const s = fakeStorage();
+  s.removeItem = (k) => s.setItem(k, 'null');
+  let fail = true;
+  const sent = [];
+  const board = { kind: 'shared', async submit(e) { if (fail) throw new Error('offline'); sent.push(e.score); return []; } };
+  await assert.rejects(postRun(board, s, { name: 'Ana', score: 50, coins: 0, at: 'a' }));
+  await assert.rejects(postRun(board, s, { name: 'Ana', score: 20, coins: 0, at: 'b' }));
+  assert.equal(loadPending(s).score, 50, 'the best unsent run is kept');
+  fail = false;
+  assert.equal(await flushPending(board, s), true);
+  assert.deepEqual(sent, [50]);
+  assert.equal(loadPending(s), null);
+  assert.equal(await flushPending(board, s), false);
+});
+
+test('a worse run sent later also carries the better pending one', async () => {
+  const { postRun, loadPending } = await import('../src/board-backend.js');
+  const s = fakeStorage();
+  s.removeItem = (k) => s.setItem(k, 'null');
+  s.setItem('berry-dash.pending', JSON.stringify({ name: 'Ana', score: 90, coins: 0, at: 'a' }));
+  const sent = [];
+  const board = { kind: 'shared', async submit(e) { sent.push(e.score); return []; } };
+  const r = await postRun(board, s, { name: 'Ana', score: 10, coins: 0, at: 'b' });
+  assert.equal(r.saved, true);
+  assert.deepEqual(sent, [10, 90]);
+  assert.equal(loadPending(s), null);
+});
+
+test('the local board tells watchers about new runs', async () => {
+  delete globalThis.claude;
+  const board = await createBoard(fakeStorage());
+  const seen = [];
+  const stop = board.watch((top) => seen.push(top.length));
+  await board.submit({ name: 'Ana', score: 30, coins: 2, at: 'a' });
+  stop();
+  await board.submit({ name: 'Ben', score: 40, coins: 2, at: 'b' });
+  assert.deepEqual(seen, [0, 1]);
+});
