@@ -40,7 +40,7 @@ function fit() {
   canvas.style.height = `${Math.round(VIEW_H * scale)}px`;
   const top = (vh - VIEW_H * scale) / 2;
   stageEl.style.setProperty('--ground', `${Math.round(top + GROUND_Y * scale)}px`);
-  screen.style.setProperty('--hud-size', `${Math.max(12, Math.round(scale * 5))}px`);
+  stageEl.style.setProperty('--hud-size', `${Math.max(12, Math.round(scale * 5))}px`);
 }
 window.addEventListener('resize', fit);
 fit();
