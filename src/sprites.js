@@ -108,3 +108,13 @@ export const SCENE = {
   groundDot: '#f5c48f',
   grass: '#7fcfa6',
 };
+
+export const COIN = [
+  '.OOOO.',
+  'OYWYYO',
+  'OWYYDO',
+  'OYYYDO',
+  'OYYDDO',
+  '.OOOO.',
+];
+export const COIN_PALETTE = { O: '#b0703a', Y: '#ffd36e', W: '#fff6c8', D: '#f0a93c' };

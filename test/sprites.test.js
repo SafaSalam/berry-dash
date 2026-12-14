@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BERRY, BERRY_PALETTE, OBSTACLES, OBSTACLE_PALETTE, CLOUD, CLOUD_PALETTE, HEART, HEART_FULL, HEART_EMPTY,
+  BERRY, BERRY_PALETTE, OBSTACLES, OBSTACLE_PALETTE, CLOUD, CLOUD_PALETTE, COIN, COIN_PALETTE, HEART, HEART_FULL, HEART_EMPTY,
 } from '../src/sprites.js';
 import { OBSTACLE_TYPES, PLAYER_W, PLAYER_H } from '../src/game.js';
 
@@ -33,4 +33,11 @@ test('scenery sprites are rectangular and fully coloured', () => {
   check('cloud', CLOUD, CLOUD_PALETTE);
   check('heart', HEART, HEART_FULL);
   check('heart-empty', HEART, HEART_EMPTY);
+});
+
+test('coin sprite matches the coin size', async () => {
+  const { COIN_SIZE } = await import('../src/game.js');
+  check('coin', COIN, COIN_PALETTE);
+  assert.equal(COIN.length, COIN_SIZE);
+  assert.equal(COIN[0].length, COIN_SIZE);
 });
