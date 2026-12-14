@@ -25,8 +25,12 @@ export const JUMP_VELOCITY = -200; // px / s
 export const JUMP_CUT_VELOCITY = -80; // velocity cap when the jump key is released early
 
 export const START_SPEED = 70; // px / s
-export const MAX_SPEED = 170;
-export const SPEED_RAMP = 2.2; // px / s gained every second
+export const MAX_SPEED = 230;
+export const SPEED_RAMP = 2.6; // px / s gained every second
+
+// Every LEVEL_DISTANCE px travelled (about 400 points without bonuses) the
+// level goes up and new, trickier obstacles join in.
+export const LEVEL_DISTANCE = 1600;
 
 export const COIN_SIZE = 6;
 export const COIN_POINTS = 10;
@@ -88,6 +92,10 @@ export function createGame(rng = Math.random, lootRng = rng) {
     nextSpawn: 90, // px of travel until the next obstacle
     events: [], // one-shot events for sound/effects: 'jump' | 'hit' | 'over'
   };
+}
+
+export function level(state) {
+  return 1 + Math.floor(state.distance / LEVEL_DISTANCE);
 }
 
 export function score(state) {
@@ -176,7 +184,10 @@ export const OBSTACLE_TYPES = {
   mushroom: { w: 10, h: 8 },
   cactus: { w: 10, h: 11 },
   cactusPair: { w: 22, h: 11 },
+  cactusTrio: { w: 34, h: 11 },
   bee: { w: 10, h: 8 },
+  beeLow: { w: 10, h: 8 },
+  jelly: { w: 10, h: 9 },
 };
 
 // Bees fly at head height: duck under them or hop over.
@@ -184,26 +195,38 @@ export const BEE_Y = GROUND_Y - 18;
 export const BEE_MIN_SPEED = 95;
 export const BEE_CHANCE = 0.25;
 export const BEE_EXTRA_SPEED = 20;
+// Low bees skim the ground from level 2: ducking won't do, you must hop.
+export const BEE_LOW_Y = GROUND_Y - 12;
+// Jellies bounce from level 3: run under them at the top of a bounce, or hop.
+export const JELLY_HOP = 16;
+export const JELLY_RATE = 5; // bounces are |sin|, so this is radians per second
 
-export function pickObstacleType(rng, speed) {
+export const isBee = (o) => o.type === 'bee' || o.type === 'beeLow';
+
+export function pickObstacleType(rng, speed, lvl = 1) {
   const r = rng();
-  if (speed > BEE_MIN_SPEED && rng() < BEE_CHANCE) return 'bee';
+  if (speed > BEE_MIN_SPEED && rng() < BEE_CHANCE) return lvl >= 2 && r < 0.4 ? 'beeLow' : 'bee';
+  if (lvl >= 3 && r < 0.16) return 'jelly';
+  if (lvl >= 4 && r < 0.28) return 'cactusTrio';
   // Wide pairs only show up once the run has picked up speed.
-  if (speed > 100 && r < 0.25) return 'cactusPair';
+  if (speed > 100 && r < (lvl >= 3 ? 0.4 : 0.25)) return 'cactusPair';
   return r < 0.55 ? 'mushroom' : 'cactus';
 }
 
-export function nextGap(rng, speed) {
-  // Faster runs need more room to land and jump again.
-  const min = 60 + speed * 0.45;
-  return min + rng() * 80;
+export function nextGap(rng, speed, lvl = 1) {
+  // Faster runs need more room to land and jump again; higher levels pack
+  // obstacles a little tighter and less predictably.
+  const tighter = Math.min(lvl - 1, 6);
+  const min = 60 + speed * 0.45 - tighter * 4;
+  return min + rng() * Math.max(30, 80 - tighter * 8);
 }
 
 export function spawnObstacle(state) {
-  const type = pickObstacleType(state.rng, state.speed);
+  const type = pickObstacleType(state.rng, state.speed, level(state));
   const { w, h } = OBSTACLE_TYPES[type];
-  const y = type === 'bee' ? BEE_Y : GROUND_Y - h;
+  const y = type === 'bee' ? BEE_Y : type === 'beeLow' ? BEE_LOW_Y : GROUND_Y - h;
   const o = { type, x: state.viewW + 4, y, w, h, cleared: false, hit: false };
+  if (type === 'jelly') o.phase = 0;
   state.obstacles.push(o);
   spawnCoins(state, o);
   if (state.rng() < POWER_CHANCE) spawnPower(state, o);
@@ -283,7 +306,13 @@ export function spawnCoins(state, o) {
 
 export function updateObstacles(state, dt) {
   const move = state.speed * dt;
-  for (const o of state.obstacles) o.x -= o.type === 'bee' ? move + BEE_EXTRA_SPEED * dt : move;
+  for (const o of state.obstacles) {
+    o.x -= isBee(o) ? move + BEE_EXTRA_SPEED * dt : move;
+    if (o.type === 'jelly') {
+      o.phase += JELLY_RATE * dt;
+      o.y = GROUND_Y - o.h - Math.abs(Math.sin(o.phase)) * JELLY_HOP;
+    }
+  }
   for (const c of state.coinItems) c.x -= move;
   for (const it of state.powerItems) it.x -= move;
   for (const c of state.cardItems) c.x -= move;
@@ -294,7 +323,7 @@ export function updateObstacles(state, dt) {
   state.nextSpawn -= move;
   if (state.nextSpawn <= 0) {
     spawnObstacle(state);
-    state.nextSpawn = nextGap(state.rng, state.speed);
+    state.nextSpawn = nextGap(state.rng, state.speed, level(state));
   }
   return state;
 }
@@ -374,6 +403,7 @@ export function update(state, dt) {
   state.time += dt;
   state.speed = Math.min(MAX_SPEED, state.speed + SPEED_RAMP * dt);
   const before = score(state);
+  const levelBefore = level(state);
   const travelled = state.speed * dt;
   state.distance += travelled;
   state.points += (travelled / 4) * pointsFactor(state);
@@ -389,6 +419,7 @@ export function update(state, dt) {
   collectCards(state);
   countClears(state);
   if (Math.floor(score(state) / 100) > Math.floor(before / 100)) state.events.push('milestone');
+  if (state.mode === 'playing' && level(state) > levelBefore) state.events.push('level');
   return state;
 }
 
