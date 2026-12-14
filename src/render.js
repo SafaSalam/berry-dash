@@ -4,7 +4,7 @@ import { VIEW_W, VIEW_H, GROUND_Y } from './game.js';
 let W = VIEW_W;
 import {
   BERRY, BERRY_PALETTE, OBSTACLES, OBSTACLE_PALETTE, PLUM,
-  CLOUD, CLOUD_PALETTE, HEART, HEART_FULL, HEART_EMPTY, SKY_BANDS, SCENE,
+  CLOUD, CLOUD_PALETTE, COIN, COIN_PALETTE, HEART, HEART_FULL, HEART_EMPTY, SKY_BANDS, SCENE,
 } from './sprites.js';
 import { wrap, hillTop, PARALLAX } from './scenery.js';
 
@@ -136,11 +136,19 @@ export function drawBerry(ctx, state) {
   drawSprite(ctx, `berry.${frame}`, BERRY[frame], BERRY_PALETTE, state.player.x, state.player.y);
 }
 
+export function drawCoins(ctx, state) {
+  const img = spriteCanvas('coin', COIN, COIN_PALETTE);
+  // A gentle 1 px bob so coins feel alive.
+  const bob = Math.floor(state.distance / 10) % 2;
+  for (const c of state.coinItems) ctx.drawImage(img, Math.round(c.x), Math.round(c.y) - bob);
+}
+
 export function render(ctx, state) {
   W = state.viewW;
   ctx.clearRect(0, 0, W, VIEW_H);
   drawBackground(ctx, state);
   drawObstacles(ctx, state);
+  drawCoins(ctx, state);
   drawBerry(ctx, state);
   drawLives(ctx, state);
 }
