@@ -51,3 +51,17 @@ test('the album round-trips through storage and ignores junk', () => {
   assert.deepEqual(loadAlbum(s), {});
   assert.deepEqual(loadAlbum(null), {});
 });
+
+test('grabbing a card in a run records it and raises an event', async () => {
+  const { createGame, start, collectCards, spawnCard, updateObstacles, PLAYER_X, GROUND_Y } = await import('../src/game.js');
+  const g = start(createGame(() => 0));
+  g.cardItems.push({ x: PLAYER_X + 2, y: GROUND_Y - 12 });
+  collectCards(g);
+  assert.equal(g.runCards.length, 1);
+  assert.ok(g.events.some((e) => e === `card:${g.runCards[0]}`));
+  spawnCard(g, { x: 200, y: 69, w: 10, h: 11 });
+  assert.ok(g.cardItems[0].y + 10 < GROUND_Y - 16, 'needs a hop');
+  g.nextSpawn = 1e9;
+  updateObstacles(g, 100);
+  assert.equal(g.cardItems.length, 0);
+});

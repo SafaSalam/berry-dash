@@ -1,4 +1,5 @@
 // Pure game logic for Berry Dash. No DOM access here, so it can be unit tested.
+import { pickCard } from './cards.js';
 
 export const VIEW_W = 200;
 export const VIEW_H = 100;
@@ -39,6 +40,10 @@ export const POWER_CHANCE = 0.16; // chance an obstacle brings a power-up after 
 export const MAGNET_RANGE = 48;
 export const MAGNET_PULL = 160; // px / s
 
+export const CARD_W = 8;
+export const CARD_H = 10;
+export const CARD_CHANCE = 0.07; // chance an obstacle brings a sticker card after it
+
 export const START_LIVES = 3;
 export const INVULN_TIME = 1.4; // seconds of blinking after a hit
 
@@ -67,6 +72,8 @@ export function createGame(rng = Math.random) {
     obstacles: [],
     coinItems: [],
     powerItems: [],
+    cardItems: [],
+    runCards: [], // card ids found this run
     power: { shield: 0, magnet: 0, double: 0, feather: 0 }, // seconds left
     nextSpawn: 90, // px of travel until the next obstacle
     events: [], // one-shot events for sound/effects: 'jump' | 'hit' | 'over'
@@ -176,6 +183,26 @@ export function spawnObstacle(state) {
   state.obstacles.push(o);
   spawnCoins(state, o);
   if (state.rng() < POWER_CHANCE) spawnPower(state, o);
+  if (state.rng() < CARD_CHANCE) spawnCard(state, o);
+  return state;
+}
+
+// A sticker card floats further along, high up: a hop is needed to grab it.
+export function spawnCard(state, o) {
+  state.cardItems.push({ x: o.x + o.w + 70, y: GROUND_Y - 36 });
+  return state;
+}
+
+export function collectCards(state) {
+  const p = state.player;
+  const box = { x: p.x, y: p.y, w: PLAYER_W, h: PLAYER_H };
+  state.cardItems = state.cardItems.filter((c) => {
+    if (!overlaps(box, { x: c.x, y: c.y, w: CARD_W, h: CARD_H })) return true;
+    const id = pickCard(state.rng);
+    state.runCards.push(id);
+    state.events.push(`card:${id}`);
+    return false;
+  });
   return state;
 }
 
@@ -235,6 +262,8 @@ export function updateObstacles(state, dt) {
   for (const o of state.obstacles) o.x -= o.type === 'bee' ? move + BEE_EXTRA_SPEED * dt : move;
   for (const c of state.coinItems) c.x -= move;
   for (const it of state.powerItems) it.x -= move;
+  for (const c of state.cardItems) c.x -= move;
+  state.cardItems = state.cardItems.filter((c) => c.x + CARD_W > -4);
   state.powerItems = state.powerItems.filter((it) => it.x + POWER_SIZE > -4);
   state.obstacles = state.obstacles.filter((o) => o.x + o.w > -4);
   state.coinItems = state.coinItems.filter((c) => c.x + COIN_SIZE > -4);
@@ -333,6 +362,7 @@ export function update(state, dt) {
   pullCoins(state, dt);
   collectCoins(state);
   collectPowers(state);
+  collectCards(state);
   countClears(state);
   if (Math.floor(score(state) / 100) > Math.floor(before / 100)) state.events.push('milestone');
   return state;
