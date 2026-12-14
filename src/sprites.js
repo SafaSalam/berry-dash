@@ -89,10 +89,21 @@ export const OBSTACLES = {
     '...OGGO...',
     '...OGGO...',
   ],
+  jelly: [
+    '...OOOO...',
+    '..OHHJJO..',
+    '.OHJJJJJO.',
+    'OJJOJJOJJO',
+    'OJJJJJJJJO',
+    'OJRJJJJRJO',
+    'OJJJJJJJJO',
+    '.OJOJJOJO.',
+    '..O.OO.O..',
+  ],
 };
 
 export const OBSTACLE_PALETTE = {
-  O: PLUM, R: '#ff7aa2', W: '#ffffff', C: '#fff1df', G: '#8fd9b2', L: '#c8f2dc',
+  O: PLUM, R: '#ff7aa2', W: '#ffffff', C: '#fff1df', G: '#8fd9b2', L: '#c8f2dc', J: '#b9a6ff', H: '#e9e1ff',
 };
 
 // Two wing frames; the bee faces left, toward Berry.

@@ -1,5 +1,5 @@
 import {
-  createGame, start, jump, releaseJump, setDuck, update, score, multiplier, togglePause, pause, viewWidthFor, VIEW_H, GROUND_Y, STEP,
+  createGame, start, jump, releaseJump, setDuck, update, score, multiplier, togglePause, pause, level, viewWidthFor, VIEW_H, GROUND_Y, STEP,
 } from './game.js';
 import { render } from './render.js';
 import { createFx, fxForEvent, updateFx } from './fx.js';
@@ -19,6 +19,19 @@ const hiEl = document.getElementById('hi');
 const coinsEl = document.getElementById('coins');
 const comboEl = document.getElementById('combo');
 const toastEl = document.getElementById('toast');
+const bannerEl = document.getElementById('banner');
+let bannerTimer = 0;
+
+// A big pop-up line for moments that matter, like a new level.
+function banner(text) {
+  bannerEl.textContent = text;
+  bannerEl.hidden = false;
+  bannerEl.style.animation = 'none';
+  void bannerEl.offsetWidth;
+  bannerEl.style.animation = '';
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => { bannerEl.hidden = true; }, 1700);
+}
 let toastTimer = 0;
 
 function toast(text) {
@@ -322,6 +335,7 @@ function handleEvents() {
     fxForEvent(fx, ev, state);
     if (ev.startsWith('power:')) toast(`${POWER_LABEL[ev.slice(6)]}!`);
     if (ev === 'shield') toast('Shield saved you!');
+    if (ev === 'level') banner(`LEVEL ${level(state)}`);
     if (ev.startsWith('card:')) gotCard(ev.slice(5));
     if (ev === 'over') {
       saveHiScore(storage, hiScore);

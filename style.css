@@ -79,6 +79,31 @@ html, body {
 
 .toast[hidden] { display: none; }
 
+.banner {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  margin: 0;
+  font-size: calc(var(--hud-size) * 2.4);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: var(--cream);
+  text-shadow: 3px 0 var(--plum), -3px 0 var(--plum), 0 3px var(--plum), 0 -3px var(--plum), 4px 5px 0 var(--plum);
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: banner 1.6s steps(8) forwards;
+}
+
+.banner[hidden] { display: none; }
+
+@keyframes banner {
+  0% { transform: translateX(-50%) scale(0.4); opacity: 1; }
+  20% { transform: translateX(-50%) scale(1.15); }
+  30%, 80% { transform: translateX(-50%) scale(1); opacity: 1; }
+  100% { transform: translateX(-50%) translateY(-30%); opacity: 0; }
+}
+
 .buttons {
   position: fixed;
   right: 16px;
