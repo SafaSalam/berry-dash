@@ -61,6 +61,7 @@ export function createGame(rng = Math.random) {
       vy: 0,
       onGround: true,
       airJumped: false,
+      ducking: false,
       hurtTime: 0,
     },
     obstacles: [],
@@ -116,10 +117,18 @@ export function releaseJump(state) {
   return state;
 }
 
+// Holding down crouches on the ground, or drops faster in the air.
+export function setDuck(state, on) {
+  state.player.ducking = Boolean(on) && state.mode === 'playing';
+  return state;
+}
+
+export const FAST_FALL = 2.2; // extra gravity while holding down in the air
+
 export function updatePlayer(state, dt) {
   const p = state.player;
   if (!p.onGround) {
-    p.vy += GRAVITY * dt;
+    p.vy += GRAVITY * dt * (p.ducking ? 1 + FAST_FALL : 1);
     p.y += p.vy * dt;
     const floor = GROUND_Y - PLAYER_H;
     if (p.y >= floor) {
@@ -136,10 +145,18 @@ export const OBSTACLE_TYPES = {
   mushroom: { w: 10, h: 8 },
   cactus: { w: 10, h: 11 },
   cactusPair: { w: 22, h: 11 },
+  bee: { w: 10, h: 8 },
 };
+
+// Bees fly at head height: duck under them or hop over.
+export const BEE_Y = GROUND_Y - 18;
+export const BEE_MIN_SPEED = 95;
+export const BEE_CHANCE = 0.25;
+export const BEE_EXTRA_SPEED = 20;
 
 export function pickObstacleType(rng, speed) {
   const r = rng();
+  if (speed > BEE_MIN_SPEED && rng() < BEE_CHANCE) return 'bee';
   // Wide pairs only show up once the run has picked up speed.
   if (speed > 100 && r < 0.25) return 'cactusPair';
   return r < 0.55 ? 'mushroom' : 'cactus';
@@ -154,7 +171,8 @@ export function nextGap(rng, speed) {
 export function spawnObstacle(state) {
   const type = pickObstacleType(state.rng, state.speed);
   const { w, h } = OBSTACLE_TYPES[type];
-  const o = { type, x: state.viewW + 4, y: GROUND_Y - h, w, h, cleared: false, hit: false };
+  const y = type === 'bee' ? BEE_Y : GROUND_Y - h;
+  const o = { type, x: state.viewW + 4, y, w, h, cleared: false, hit: false };
   state.obstacles.push(o);
   spawnCoins(state, o);
   if (state.rng() < POWER_CHANCE) spawnPower(state, o);
@@ -214,7 +232,7 @@ export function spawnCoins(state, o) {
 
 export function updateObstacles(state, dt) {
   const move = state.speed * dt;
-  for (const o of state.obstacles) o.x -= move;
+  for (const o of state.obstacles) o.x -= o.type === 'bee' ? move + BEE_EXTRA_SPEED * dt : move;
   for (const c of state.coinItems) c.x -= move;
   for (const it of state.powerItems) it.x -= move;
   state.powerItems = state.powerItems.filter((it) => it.x + POWER_SIZE > -4);
@@ -230,6 +248,7 @@ export function updateObstacles(state, dt) {
 
 // Hitboxes are a little smaller than the sprites so near misses feel fair.
 export function playerHitbox(p) {
+  if (p.ducking && p.onGround) return { x: p.x + 2, y: p.y + 8, w: PLAYER_W - 4, h: PLAYER_H - 9 };
   return { x: p.x + 4, y: p.y + 2, w: PLAYER_W - 7, h: PLAYER_H - 3 };
 }
 
