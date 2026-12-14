@@ -88,7 +88,7 @@ function updateHud() {
   if (s > hiScore) hiScore = s;
   scoreEl.textContent = pad(s);
   hiEl.textContent = `HI ${pad(hiScore)}`;
-  if (state.mode === 'ready') showMessage('BERRY RUN', 'PRESS SPACE TO HOP');
+  if (state.mode === 'ready') showMessage('BERRY DASH', 'PRESS SPACE TO HOP');
   else if (state.mode === 'paused') showMessage('PAUSED', 'PRESS SPACE OR P TO KEEP GOING');
   else if (state.mode === 'over') showMessage('OOPS!', `SCORE ${pad(s)}\nPRESS SPACE TO TRY AGAIN`);
   else messageEl.hidden = true;
