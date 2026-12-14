@@ -61,6 +61,24 @@ html, body {
 
 @keyframes pop { from { transform: scale(1.4); } }
 
+.toast {
+  position: absolute;
+  left: 50%;
+  top: 14%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.3em 0.8em;
+  font-size: var(--hud-size);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--plum);
+  background: var(--cream);
+  box-shadow: 0 0 0 3px var(--plum), 4px 4px 0 3px var(--plum);
+  pointer-events: none;
+}
+
+.toast[hidden] { display: none; }
+
 .buttons {
   position: fixed;
   right: 16px;

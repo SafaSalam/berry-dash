@@ -41,3 +41,14 @@ test('coin sprite matches the coin size', async () => {
   assert.equal(COIN.length, COIN_SIZE);
   assert.equal(COIN[0].length, COIN_SIZE);
 });
+
+test('power-up bubbles match the bubble size and have labels', async () => {
+  const { POWERS, POWER_PALETTE, POWER_LABEL } = await import('../src/sprites.js');
+  const { POWER_KINDS, POWER_SIZE } = await import('../src/game.js');
+  for (const kind of POWER_KINDS) {
+    check(kind, POWERS[kind], POWER_PALETTE);
+    assert.equal(POWERS[kind].length, POWER_SIZE);
+    assert.equal(POWERS[kind][0].length, POWER_SIZE);
+    assert.ok(POWER_LABEL[kind]);
+  }
+});

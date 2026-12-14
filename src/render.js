@@ -1,10 +1,10 @@
-import { VIEW_W, VIEW_H, GROUND_Y } from './game.js';
+import { VIEW_W, VIEW_H, GROUND_Y, POWER_KINDS, POWER_TIME, PLAYER_W, PLAYER_H } from './game.js';
 
 // Current logical width, set from the game state each frame.
 let W = VIEW_W;
 import {
   BERRY, BERRY_PALETTE, OBSTACLES, OBSTACLE_PALETTE, PLUM,
-  CLOUD, CLOUD_PALETTE, COIN, COIN_PALETTE, HEART, HEART_FULL, HEART_EMPTY, SKY_BANDS, SCENE,
+  CLOUD, CLOUD_PALETTE, COIN, COIN_PALETTE, POWERS, POWER_PALETTE, HEART, HEART_FULL, HEART_EMPTY, SKY_BANDS, SCENE,
 } from './sprites.js';
 import { wrap, hillTop, PARALLAX } from './scenery.js';
 
@@ -143,12 +143,52 @@ export function drawCoins(ctx, state) {
   for (const c of state.coinItems) ctx.drawImage(img, Math.round(c.x), Math.round(c.y) - bob);
 }
 
+export function drawPowerItems(ctx, state) {
+  const bob = Math.floor(state.distance / 14) % 2;
+  for (const it of state.powerItems) {
+    drawSprite(ctx, `power.${it.kind}`, POWERS[it.kind], POWER_PALETTE, it.x, it.y - bob);
+  }
+}
+
+// A dotted bubble around Berry while the shield is up.
+export function drawShield(ctx, state) {
+  if (state.power.shield <= 0) return;
+  if (state.power.shield < 2 && Math.floor(state.power.shield * 8) % 2 === 0) return;
+  const p = state.player;
+  const cx = Math.round(p.x + PLAYER_W / 2), cy = Math.round(p.y + PLAYER_H / 2);
+  const r = 12;
+  ctx.fillStyle = '#7fc8f0';
+  for (let a = 0; a < 48; a++) {
+    if (a % 2) continue;
+    const t = (a / 48) * Math.PI * 2;
+    ctx.fillRect(Math.round(cx + Math.cos(t) * r), Math.round(cy + Math.sin(t) * r), 1, 1);
+  }
+}
+
+// Active power-ups under the hearts: the bubble and a bar of time left.
+export function drawPowerBadges(ctx, state) {
+  let x = 6;
+  for (const kind of POWER_KINDS) {
+    const left = state.power[kind];
+    if (left <= 0) continue;
+    const blink = left < 2 && Math.floor(left * 8) % 2 === 0;
+    if (!blink) drawSprite(ctx, `power.${kind}`, POWERS[kind], POWER_PALETTE, x, 15);
+    const full = 14;
+    px(ctx, '#f3a9c2', x + 11, 19, full, 2);
+    px(ctx, PLUM, x + 11, 19, Math.ceil(full * (left / POWER_TIME[kind])), 2);
+    x += 28;
+  }
+}
+
 export function render(ctx, state) {
   W = state.viewW;
   ctx.clearRect(0, 0, W, VIEW_H);
   drawBackground(ctx, state);
   drawObstacles(ctx, state);
   drawCoins(ctx, state);
+  drawPowerItems(ctx, state);
   drawBerry(ctx, state);
+  drawShield(ctx, state);
   drawLives(ctx, state);
+  drawPowerBadges(ctx, state);
 }
