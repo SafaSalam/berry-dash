@@ -23,7 +23,7 @@ html, body {
   display: grid;
   place-items: center;
   /* Sky above the ground line, sand below; --ground is set from script. */
-  background: linear-gradient(#ffd6e4 0 var(--ground, 60%), #ffe1b8 var(--ground, 60%));
+  background: linear-gradient(var(--sky, #ffd6e4) 0 var(--ground, 60%), var(--sand, #ffe1b8) var(--ground, 60%));
 }
 
 .stage, .screen {
@@ -49,6 +49,9 @@ html, body {
   font-size: var(--hud-size);
   text-shadow: 2px 2px 0 #fff;
 }
+
+/* After dark the HUD flips to light text so it stays readable. */
+.night .hud { color: var(--cream); text-shadow: 2px 2px 0 var(--plum); }
 
 .hud .coins { display: inline-flex; align-items: center; gap: 0.3em; }
 .hud .coins svg { width: 0.8em; height: 0.8em; }
