@@ -2,6 +2,16 @@
 
 export const VIEW_W = 200;
 export const VIEW_H = 100;
+// The logical height is fixed; the width follows the screen's shape so wide
+// screens see further ahead. Clamped so the game stays fair on any screen.
+export const MIN_VIEW_W = 140;
+export const MAX_VIEW_W = 360;
+
+export function viewWidthFor(screenW, screenH) {
+  if (!(screenW > 0 && screenH > 0)) return VIEW_W;
+  const w = Math.round((screenW / screenH) * VIEW_H);
+  return Math.min(MAX_VIEW_W, Math.max(MIN_VIEW_W, w));
+}
 export const GROUND_Y = 80;
 
 export const PLAYER_X = 26;
@@ -23,6 +33,7 @@ export function createGame(rng = Math.random) {
   return {
     mode: 'ready', // 'ready' | 'playing' | 'paused' | 'over'
     rng,
+    viewW: VIEW_W,
     time: 0,
     speed: START_SPEED,
     distance: 0,
@@ -48,7 +59,7 @@ export function score(state) {
 export function start(state) {
   if (state.mode === 'ready' || state.mode === 'over') {
     const fresh = createGame(state.rng);
-    Object.assign(state, fresh, { mode: 'playing' });
+    Object.assign(state, fresh, { mode: 'playing', viewW: state.viewW });
   }
   return state;
 }
@@ -108,7 +119,7 @@ export function nextGap(rng, speed) {
 export function spawnObstacle(state) {
   const type = pickObstacleType(state.rng, state.speed);
   const { w, h } = OBSTACLE_TYPES[type];
-  state.obstacles.push({ type, x: VIEW_W + 4, y: GROUND_Y - h, w, h });
+  state.obstacles.push({ type, x: state.viewW + 4, y: GROUND_Y - h, w, h });
   return state;
 }
 
