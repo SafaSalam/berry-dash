@@ -20,3 +20,11 @@ test('bad or missing storage falls back to zero', () => {
   assert.equal(loadHiScore({ getItem: () => { throw new Error('blocked'); } }), 0);
   assert.doesNotThrow(() => saveHiScore({ setItem: () => { throw new Error('full'); } }, 5));
 });
+
+test('a best score saved under the old game name still loads', () => {
+  const s = fakeStorage();
+  s.setItem('mochi-run.hi', '77');
+  assert.equal(loadHiScore(s), 77);
+  saveHiScore(s, 90);
+  assert.equal(loadHiScore(s), 90);
+});
