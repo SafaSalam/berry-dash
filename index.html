@@ -23,6 +23,9 @@
       <div class="message" id="message">
         <h1 class="title" id="title">BERRY DASH</h1>
         <p class="prompt" id="prompt">PRESS SPACE TO HOP</p>
+        <div class="menu" id="menu">
+          <button class="pill" type="button" id="open-album">Sticker album <kbd>A</kbd></button>
+        </div>
       </div>
     </div>
       <div class="buttons">
@@ -40,6 +43,17 @@
       </button>
       </div>
       <p class="help" id="help">SPACE / ↑ / TAP to hop · ↓ / S / SWIPE DOWN to duck · P pause · M mute · F full screen</p>
+    <dialog class="panel" id="album-dialog" aria-labelledby="album-title">
+      <div class="panel-head">
+        <h2 id="album-title">Sticker album</h2>
+        <span class="panel-count" id="album-count">0 / 12</span>
+        <button class="icon-btn" type="button" data-close aria-label="Close album">
+          <svg viewBox="0 0 7 7" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h1v1H0zM1 1h1v1H1zM2 2h1v1H2zM3 3h1v1H3zM4 4h1v1H4zM5 5h1v1H5zM6 6h1v1H6zM6 0h1v1H6zM5 1h1v1H5zM4 2h1v1H4zM2 4h1v1H2zM1 5h1v1H1zM0 6h1v1H0z"></path></svg>
+        </button>
+      </div>
+      <p class="panel-note">Grab the floating stickers during a run. Rare ones are blue, legendary ones gold.</p>
+      <ul class="cards" id="album-grid"></ul>
+    </dialog>
   </main>
   <script type="module" src="src/main.js"></script>
 </body>

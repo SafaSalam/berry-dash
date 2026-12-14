@@ -153,3 +153,86 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .prompt, .combo { animation: none; }
 }
+
+/* Menus on the title and game-over cards */
+.menu {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 0.4em;
+  pointer-events: auto;
+}
+
+.pill {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  font: inherit;
+  font-size: max(16px, calc(var(--hud-size) * 0.8));
+  color: var(--plum);
+  background: var(--cream);
+  box-shadow: 0 0 0 3px var(--plum), 4px 4px 0 3px var(--plum);
+  cursor: pointer;
+}
+
+.pill:hover { background: #ffe3ec; }
+.pill:focus-visible { outline: 3px solid var(--pink); outline-offset: 4px; }
+.pill kbd { font: inherit; opacity: 0.6; margin-left: 0.3em; }
+
+/* Pop-up panels (album, leaderboard) */
+.panel {
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 20px;
+  border: 0;
+  color: var(--plum);
+  background: var(--cream);
+  box-shadow: 0 0 0 4px var(--plum), 8px 8px 0 4px var(--plum);
+  font-family: 'Pixelify Sans', monospace;
+}
+
+.panel::backdrop { background: rgb(107 63 94 / 0.45); }
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.panel-head h2 { margin: 0; font-size: 28px; flex: 1; }
+.panel-count { font-size: 18px; }
+.panel-note { margin: 8px 0 16px; font-size: 16px; }
+
+.cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 8px;
+  background: #fff;
+  box-shadow: 0 0 0 3px #f3a9c2;
+  text-align: center;
+}
+
+.card.rare { box-shadow: 0 0 0 3px #7fc8f0; }
+.card.legendary { box-shadow: 0 0 0 3px #f0a93c; background: #fff8e1; }
+.card.missing { background: #fbf1f4; box-shadow: 0 0 0 3px #ecd3dc; }
+
+.card-art {
+  width: 72px;
+  height: 72px;
+  image-rendering: pixelated;
+}
+
+.card-name { font-size: 16px; font-weight: 600; }
+.card-meta { font-size: 13px; color: #7a5470; }

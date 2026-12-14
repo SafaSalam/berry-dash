@@ -12,10 +12,14 @@ mushrooms and flowering cacti in the pastel **Strawberry Milk** world.
 | Duck / drop faster | ↓ or S, or swipe down |
 | Pause | P (the game also pauses when you switch tabs) |
 | Mute | M, or the speaker button |
+| Sticker album | A, or the button on the title screen |
 
 Berry has three hearts. Bumping into something costs one heart and makes her
 blink for a moment. The run speeds up as you go, and a little chime plays every
 100 points. Your best score is saved in the browser.
+
+Sticker cards float by now and then: hop to grab them. There are 12 to
+collect (common, rare and legendary), and your album is saved in the browser.
 
 ## Run it locally
 

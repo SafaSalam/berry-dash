@@ -5,6 +5,8 @@ import { render } from './render.js';
 import { loadHiScore, saveHiScore } from './storage.js';
 import { play, isMuted, setMuted } from './sound.js';
 import { POWER_LABEL } from './sprites.js';
+import { cardById, addCard, loadAlbum, saveAlbum, RARITY } from './cards.js';
+import { renderAlbum } from './album-ui.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -35,6 +37,7 @@ const stageEl = document.querySelector('.stage');
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
 const state = createGame();
 let hiScore = loadHiScore(storage);
+let album = loadAlbum(storage);
 // For local testing only: open the page with ?debug to reach the game state.
 if (new URLSearchParams(location.search).has('debug')) window.berryDebug = state;
 
@@ -89,8 +92,27 @@ function toggleMute() {
 
 const JUMP_KEYS = new Set(['Space', 'ArrowUp', 'KeyW']);
 const DUCK_KEYS = new Set(['ArrowDown', 'KeyS']);
+const albumDialog = document.getElementById('album-dialog');
+const anyPanelOpen = () => Boolean(document.querySelector('dialog[open]'));
+
+function openPanel(dialog, fill) {
+  pause(state);
+  setDuck(state, false);
+  fill();
+  dialog.showModal();
+}
+const openAlbum = () => openPanel(albumDialog, () =>
+  renderAlbum(document.getElementById('album-grid'), document.getElementById('album-count'), album));
+document.getElementById('open-album').addEventListener('click', openAlbum);
+for (const d of document.querySelectorAll('dialog')) {
+  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+}
+
 window.addEventListener('keydown', (e) => {
-  if (DUCK_KEYS.has(e.code)) {
+  if (anyPanelOpen()) return; // let panels use the keyboard normally
+  if (e.code === 'KeyA' && !e.repeat && state.mode !== 'playing') {
+    openAlbum();
+  } else if (DUCK_KEYS.has(e.code)) {
     e.preventDefault();
     setDuck(state, true);
   } else if (JUMP_KEYS.has(e.code)) {
@@ -106,6 +128,7 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => {
   if (DUCK_KEYS.has(e.code)) setDuck(state, false);
+  if (anyPanelOpen()) return;
   if (!JUMP_KEYS.has(e.code)) return;
   e.preventDefault(); // stop Space from also clicking a focused button
   releaseJump(state);
@@ -165,11 +188,23 @@ function updateHud() {
   else messageEl.hidden = true;
 }
 
+function gotCard(id) {
+  const card = cardById(id);
+  if (!card) return;
+  const result = addCard(album, id);
+  album = result.album;
+  saveAlbum(storage, album);
+  play(result.isNew ? 'power' : 'coin');
+  const tag = card.rarity === 'common' ? '' : ` (${RARITY[card.rarity].label})`;
+  toast(result.isNew ? `New sticker: ${card.name}${tag}!` : `${card.name} x${album[id]}`);
+}
+
 function handleEvents() {
   for (const ev of state.events) {
     play(ev);
     if (ev.startsWith('power:')) toast(`${POWER_LABEL[ev.slice(6)]}!`);
     if (ev === 'shield') toast('Shield saved you!');
+    if (ev.startsWith('card:')) gotCard(ev.slice(5));
     if (ev === 'over') saveHiScore(storage, hiScore);
   }
   state.events.length = 0;
