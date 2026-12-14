@@ -4,6 +4,7 @@ import {
 import { render, lookFor, setSkin } from './render.js';
 import { loadWallet, saveWallet, bankCoins, chooseSkin } from './skins.js';
 import { renderSkins } from './skins-ui.js';
+import { createMultiplayer } from './multiplayer.js';
 import { nightness } from './scenery.js';
 import { createFx, fxForEvent, updateFx } from './fx.js';
 import { loadHiScore, saveHiScore } from './storage.js';
@@ -143,9 +144,97 @@ if (!document.fullscreenEnabled) fullBtn.hidden = true;
 
 function press() {
   if (!playerName) { openName(); return; }
+  if (countdown) return; // a race is about to start
   if (state.mode === 'playing') jump(state);
   else if (state.mode === 'paused') togglePause(state);
-  else { start(state); jump(state); }
+  else { mp.soloRun(); start(state); jump(state); }
+}
+
+// Playing together
+const raceDialog = document.getElementById('race-dialog');
+const raceList = document.getElementById('race-list');
+const raceNote = document.getElementById('race-note');
+const raceReadyBtn = document.getElementById('race-ready');
+const raceStartBtn = document.getElementById('race-start');
+const openRaceBtn = document.getElementById('open-race');
+const standingsEl = document.getElementById('standings');
+let countdown = null; // { seed, at, shown }
+const mp = createMultiplayer({
+  getState: () => state,
+  getName: () => playerName,
+  getSkin: () => wallet.skin,
+  onRaceStart(r) {
+    for (const d of document.querySelectorAll('dialog[open]')) if (d.id !== 'name-dialog') d.close();
+    countdown = { seed: r.seed, at: r.at, shown: null };
+  },
+  onChange: refreshRace,
+});
+
+function refreshRace() {
+  openRaceBtn.hidden = !mp.online;
+  const others = mp.others().length;
+  document.getElementById('online-count').textContent = others ? `· ${others} online` : '';
+  if (!raceDialog.open) return;
+  const players = mp.players();
+  document.getElementById('race-count').textContent = `${players.length} here`;
+  raceList.replaceChildren(...players.map((p) => {
+    const li = document.createElement('li');
+    if (p.isMe) li.className = 'me';
+    const who = document.createElement('span');
+    who.className = 'who';
+    who.textContent = p.isMe ? `${p.name} (you)` : p.name;
+    const tag = document.createElement('span');
+    tag.className = 'tag';
+    tag.textContent = p.mode === 'playing' ? 'running' : p.ready ? "in ✓" : 'not in yet';
+    li.append(who, tag);
+    return li;
+  }));
+  raceReadyBtn.setAttribute('aria-pressed', String(mp.ready));
+  raceReadyBtn.textContent = mp.ready ? "I'm in ✓" : "I'm in";
+  const racers = mp.racers().length;
+  raceStartBtn.disabled = !(mp.ready && racers >= 2);
+  raceNote.textContent = others === 0
+    ? 'Nobody else has the game open right now. Send a friend this link, then race!'
+    : racers >= 2 ? `${racers} racers in. Anyone who's in can start.` : "Everyone who's in races on the same course. Need at least 2.";
+}
+const openRace = () => { if (mp.online) openPanel(raceDialog, refreshRace); };
+openRaceBtn.addEventListener('click', openRace);
+raceReadyBtn.addEventListener('click', () => mp.setReady(!mp.ready));
+raceStartBtn.addEventListener('click', () => mp.startRace());
+
+// 3, 2, 1, GO! Everyone's clock runs this from the same start time.
+function runCountdown() {
+  if (!countdown) return;
+  const left = countdown.at - Date.now();
+  if (left > 0) {
+    const n = Math.ceil(left / 1000);
+    if (n !== countdown.shown) { countdown.shown = n; banner(String(n)); play('coin'); }
+    return;
+  }
+  const { seed } = countdown;
+  countdown = null;
+  if (state.mode === 'playing' || state.mode === 'paused') state.mode = 'over';
+  start(state, seed);
+  banner('GO!');
+  play('level');
+}
+
+let standingsAt = 0;
+function updateStandings() {
+  const show = Boolean(mp.raceId) && (state.mode === 'playing' || state.mode === 'over' || state.mode === 'paused');
+  standingsEl.hidden = !show;
+  if (!show || performance.now() - standingsAt < 250) return;
+  standingsAt = performance.now();
+  standingsEl.replaceChildren(...mp.standings().slice(0, 5).map((s) => {
+    const li = document.createElement('li');
+    li.className = `${s.isMe ? 'me' : ''}${s.alive ? '' : ' out'}`;
+    const n = document.createElement('span');
+    n.textContent = s.name;
+    const pts = document.createElement('span');
+    pts.textContent = pad(s.score);
+    li.append(n, pts);
+    return li;
+  }));
 }
 
 function toggleMute() {
@@ -310,6 +399,8 @@ window.addEventListener('keydown', (e) => {
     openAlbum();
   } else if (e.code === 'KeyL' && !e.repeat && state.mode !== 'playing') {
     openBoard();
+  } else if (e.code === 'KeyR' && !e.repeat && state.mode !== 'playing') {
+    openRace();
   } else if (e.code === 'KeyK' && !e.repeat && state.mode !== 'playing') {
     openSkins();
   } else if (e.code === 'KeyN' && !e.repeat && state.mode !== 'playing') {
@@ -365,6 +456,7 @@ function showMessage(title, prompt) {
   messageEl.hidden = false;
   titleEl.textContent = title;
   promptEl.textContent = prompt;
+  promptEl.classList.toggle('still', prompt.includes('\n'));
 }
 
 function updateHud() {
@@ -384,10 +476,19 @@ function updateHud() {
     void comboEl.offsetWidth;
     comboEl.style.animation = '';
   }
-  if (state.mode === 'ready') showMessage('BERRY DASH', 'PRESS SPACE TO HOP');
+  if (countdown) showMessage('GET READY', 'THE RACE IS ABOUT TO START');
+  else if (state.mode === 'ready') showMessage('BERRY DASH', 'PRESS SPACE TO HOP');
   else if (state.mode === 'paused') showMessage('PAUSED', 'PRESS SPACE OR P TO KEEP GOING');
   else if (state.mode === 'over') {
     const rank = lastRank && lastRank <= 10 ? ` · RANK #${lastRank}` : '';
+    const table = mp.raceId ? mp.standings() : [];
+    const place = table.findIndex((t) => t.isMe) + 1;
+    if (place && table.length > 1) {
+      const waiting = table.some((t) => t.alive) ? ' (still racing…)' : '';
+      const still = table.some((t) => t.alive);
+      showMessage(place === 1 ? (still ? 'IN THE LEAD!' : 'YOU WIN!') : 'OOPS!', `RACE PLACE ${place} OF ${table.length}${waiting}\nSCORE ${pad(s)}${rank}\n${saveNote}\nPRESS SPACE TO PLAY AGAIN`);
+      return;
+    }
     showMessage('OOPS!', `SCORE ${pad(s)}${rank}\n${saveNote}\nPRESS SPACE TO TRY AGAIN`);
   }
   else messageEl.hidden = true;
@@ -446,9 +547,11 @@ function frame(now) {
     handleEvents();
     acc -= STEP;
   }
+  runCountdown();
   updateFx(fx, dt, state.mode === 'playing' ? state.speed : 0);
   updateHud();
-  render(ctx, state, fx, backing);
+  updateStandings();
+  render(ctx, state, fx, backing, mp.tick(dt));
   matchBackdrop();
   requestAnimationFrame(frame);
 }
