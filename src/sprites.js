@@ -118,3 +118,60 @@ export const COIN = [
   '.OOOO.',
 ];
 export const COIN_PALETTE = { O: '#b0703a', Y: '#ffd36e', W: '#fff6c8', D: '#f0a93c' };
+
+// Power-up bubbles: a white ring with an icon inside.
+export const POWERS = {
+  shield: [
+    '..BBBBBB..',
+    '.B......B.',
+    'B..SSSS..B',
+    'B.SSWSSS.B',
+    'B.SWSSSS.B',
+    'B.SSSSSS.B',
+    'B..SSSS..B',
+    'B...SS...B',
+    '.B......B.',
+    '..BBBBBB..',
+  ],
+  magnet: [
+    '..BBBBBB..',
+    '.B......B.',
+    'B.WW..WW.B',
+    'B.MM..MM.B',
+    'B.MM..MM.B',
+    'B.MM..MM.B',
+    'B.MMMMMM.B',
+    'B..MMMM..B',
+    '.B......B.',
+    '..BBBBBB..',
+  ],
+  double: [
+    '..BBBBBB..',
+    '.B..YY..B.',
+    'B...YY...B',
+    'BYYYYYYYYB',
+    'B.YYYYYY.B',
+    'B..YYYY..B',
+    'B.YY..YY.B',
+    'BYY....YYB',
+    '.B......B.',
+    '..BBBBBB..',
+  ],
+  feather: [
+    '..BBBBBB..',
+    '.B....FFB.',
+    'B....FFF.B',
+    'B...FFWF.B',
+    'B..FFWF..B',
+    'B.FFWF...B',
+    'B.FWF....B',
+    'B.W......B',
+    '.BW.....B.',
+    '..BBBBBB..',
+  ],
+};
+export const POWER_PALETTE = {
+  B: '#ffffff', S: '#7fc8f0', W: '#ffffff', M: '#ff6f9a', Y: '#ffc93c', F: '#c9b8ff',
+};
+// Short names for the HUD badges.
+export const POWER_LABEL = { shield: 'Shield', magnet: 'Magnet', double: 'x2 points', feather: 'Double hop' };
