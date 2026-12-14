@@ -1,5 +1,5 @@
 import {
-  createGame, start, jump, releaseJump, update, score, togglePause, pause, viewWidthFor, VIEW_H,
+  createGame, start, jump, releaseJump, update, score, togglePause, pause, viewWidthFor, VIEW_H, GROUND_Y,
 } from './game.js';
 import { render } from './render.js';
 import { loadHiScore, saveHiScore } from './storage.js';
@@ -17,6 +17,7 @@ const muteBtn = document.getElementById('mute');
 const muteWaves = document.getElementById('mute-waves');
 const muteCross = document.getElementById('mute-cross');
 const fullBtn = document.getElementById('fullscreen');
+const stageEl = document.querySelector('.stage');
 
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
 const state = createGame();
@@ -34,6 +35,8 @@ function fit() {
   const scale = Math.min(vw / w, vh / VIEW_H);
   canvas.style.width = `${Math.round(w * scale)}px`;
   canvas.style.height = `${Math.round(VIEW_H * scale)}px`;
+  const top = (vh - VIEW_H * scale) / 2;
+  stageEl.style.setProperty('--ground', `${Math.round(top + GROUND_Y * scale)}px`);
   screen.style.setProperty('--hud-size', `${Math.max(12, Math.round(scale * 5))}px`);
 }
 window.addEventListener('resize', fit);
@@ -87,12 +90,13 @@ window.addEventListener('keyup', (e) => {
   e.preventDefault(); // stop Space from also clicking a focused button
   releaseJump(state);
 });
-screen.addEventListener('pointerdown', (e) => {
+// Taps anywhere on the page hop, so phones held upright work too.
+stageEl.addEventListener('pointerdown', (e) => {
   if (e.target.closest('button')) return;
   e.preventDefault();
   press();
 });
-screen.addEventListener('pointerup', () => releaseJump(state));
+stageEl.addEventListener('pointerup', () => releaseJump(state));
 muteBtn.addEventListener('click', toggleMute);
 fullBtn.addEventListener('click', toggleFullscreen);
 
