@@ -129,12 +129,19 @@ export function drawLives(ctx, state) {
 
 export function drawObstacles(ctx, state) {
   for (const o of state.obstacles) {
-    if (o.type === 'bee') {
+    if (o.type === 'bee' || o.type === 'beeLow') {
       const frame = Math.floor(state.time * 12) % 2 ? 'up' : 'down';
       drawSprite(ctx, `bee.${frame}`, BEE[frame], BEE_PALETTE, o.x, o.y);
     } else if (o.type === 'cactusPair') {
       drawSprite(ctx, 'cactus', OBSTACLES.cactus, OBSTACLE_PALETTE, o.x, o.y);
       drawSprite(ctx, 'cactus', OBSTACLES.cactus, OBSTACLE_PALETTE, o.x + 12, o.y);
+    } else if (o.type === 'cactusTrio') {
+      for (let i = 0; i < 3; i++) drawSprite(ctx, 'cactus', OBSTACLES.cactus, OBSTACLE_PALETTE, o.x + i * 12, o.y);
+    } else if (o.type === 'jelly') {
+      // A little shadow shows where the jelly will land.
+      const air = GROUND_Y - o.h - o.y;
+      px(ctx, '#e7b98a', snap(o.x + 2 + air / 8), GROUND_Y - 1, Math.max(2, 6 - air / 4), 1);
+      drawSprite(ctx, 'jelly', OBSTACLES.jelly, OBSTACLE_PALETTE, o.x, o.y);
     } else {
       drawSprite(ctx, o.type, OBSTACLES[o.type], OBSTACLE_PALETTE, o.x, o.y);
     }
