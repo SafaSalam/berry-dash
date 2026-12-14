@@ -13,7 +13,9 @@
   <main class="stage">
     <div class="screen" id="screen">
       <canvas id="game" width="200" height="100" aria-label="Berry Dash game"></canvas>
-      <div class="hud" aria-live="polite">
+      <div class="hud">
+        <span class="combo" id="combo" hidden>x2</span>
+        <span class="coins"><svg viewBox="0 0 6 6" aria-hidden="true" shape-rendering="crispEdges"><path fill="#b0703a" d="M1 0h4v1H1zM0 1h1v4H0zM5 1h1v4H5zM1 5h4v1H1z"></path><path fill="#ffd36e" d="M1 1h4v4H1z"></path><path fill="#fff6c8" d="M2 1h1v2H2z"></path></svg><span id="coins" aria-label="Coins">000</span></span>
         <span id="hi">HI 00000</span>
         <span id="score">00000</span>
       </div>

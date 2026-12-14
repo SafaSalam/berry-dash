@@ -50,6 +50,17 @@ html, body {
   text-shadow: 2px 2px 0 #fff;
 }
 
+.hud .coins { display: inline-flex; align-items: center; gap: 0.3em; }
+.hud .coins svg { width: 0.8em; height: 0.8em; }
+
+.combo {
+  color: var(--pink);
+  font-weight: 600;
+  animation: pop 0.25s steps(2) 1;
+}
+
+@keyframes pop { from { transform: scale(1.4); } }
+
 .buttons {
   position: fixed;
   right: 16px;
@@ -122,5 +133,5 @@ html, body {
 @keyframes blink { to { visibility: hidden; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .prompt { animation: none; }
+  .prompt, .combo { animation: none; }
 }
