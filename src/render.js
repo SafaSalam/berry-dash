@@ -1,4 +1,4 @@
-import { VIEW_W, VIEW_H, GROUND_Y, POWER_KINDS, POWER_TIME, PLAYER_W, PLAYER_H } from './game.js';
+import { VIEW_W, VIEW_H, GROUND_Y, POWER_KINDS, POWER_TIME, PLAYER_W, PLAYER_H, BEE_EXTRA_SPEED } from './game.js';
 
 // Current logical width, set from the game state each frame.
 let W = VIEW_W;
@@ -6,6 +6,15 @@ let W = VIEW_W;
 // on big screens while every sprite pixel stays a crisp square.
 let K = 1;
 const snap = (v) => Math.round(v * K) / K;
+// The game advances in fixed steps; between steps we draw things moved on by
+// the time already elapsed, so motion is even on 90, 120 and 144 Hz screens.
+let SH = 0; // world scroll since the last step, in logical px
+let LEAD = 0; // seconds since the last step
+const bx = (o) => o.x - SH - (o.type === 'bee' || o.type === 'beeLow' ? BEE_EXTRA_SPEED * LEAD : 0);
+function playerY(p) {
+  if (p.onGround) return p.y;
+  return Math.min(GROUND_Y - PLAYER_H, p.y + p.vy * LEAD);
+}
 import {
   BERRY, BERRY_PALETTE, OBSTACLES, OBSTACLE_PALETTE, BEE, BEE_PALETTE, PLUM,
   CLOUD, CLOUD_PALETTE, COIN, COIN_PALETTE, CARD_ITEM, CARD_ITEM_PALETTE, POWERS, POWER_PALETTE, HEART, HEART_FULL, HEART_EMPTY, SKY_BANDS, SCENE,
@@ -63,13 +72,25 @@ export function lookFor(n) {
   return look;
 }
 
+// The sky only changes with the time of day, so it is painted once into its
+// own small canvas and copied each frame.
+let skyCache = null;
 function drawSky(ctx, bands) {
-  const band = 13;
-  bands.forEach((c, i) => px(ctx, c, 0, i * band, W, i === bands.length - 1 ? GROUND_Y : band));
-  // Checker dither where two bands meet, for a soft retro gradient.
-  for (let i = 1; i < bands.length; i++) {
-    for (let x = i % 2; x < W; x += 2) px(ctx, bands[i - 1], x, i * band);
+  const key = `${bands.join()}|${W}`;
+  if (skyCache?.key !== key) {
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = GROUND_Y;
+    const g = c.getContext('2d');
+    const band = 13;
+    bands.forEach((col, i) => px(g, col, 0, i * band, W, i === bands.length - 1 ? GROUND_Y : band));
+    // Checker dither where two bands meet, for a soft retro gradient.
+    for (let i = 1; i < bands.length; i++) {
+      for (let x = i % 2; x < W; x += 2) px(g, bands[i - 1], x, i * band);
+    }
+    skyCache = { key, canvas: c };
   }
+  ctx.drawImage(skyCache.canvas, 0, 0);
 }
 
 function disc(ctx, color, cx, cy, r) {
@@ -141,9 +162,15 @@ function drawHills(ctx, distance, scene) {
     const exact = distance * speed;
     const scroll = Math.floor(exact);
     const shift = snap(exact - scroll);
-    for (let x = 0; x <= W; x++) {
-      const top = hillTop(x, scroll, base, amp, period);
-      px(ctx, color, x - shift, top, 1.01, GROUND_Y - top);
+    // Neighbouring columns of the same height are drawn as one block.
+    let start = 0;
+    let top = hillTop(0, scroll, base, amp, period);
+    for (let x = 1; x <= W + 1; x++) {
+      const t = x <= W ? hillTop(x, scroll, base, amp, period) : NaN;
+      if (t === top) continue;
+      px(ctx, color, start - shift, top, x - start + 0.01, GROUND_Y - top);
+      start = x;
+      top = t;
     }
   }
 }
@@ -166,13 +193,14 @@ function drawGround(ctx, distance, scene) {
 }
 
 export function drawBackground(ctx, state) {
+  const d = state.distance + SH;
   const lk = lookFor(nightness(state.distance));
   drawSky(ctx, lk.bands);
-  drawStars(ctx, lk, state.distance, state.time);
+  drawStars(ctx, lk, d, state.time);
   drawSunAndMoon(ctx, lk, state.time);
-  drawClouds(ctx, state.distance, lk.night);
-  drawHills(ctx, state.distance, lk.scene);
-  drawGround(ctx, state.distance, lk.scene);
+  drawClouds(ctx, d, lk.night);
+  drawHills(ctx, d, lk.scene);
+  drawGround(ctx, d, lk.scene);
 }
 
 export function drawLives(ctx, state) {
@@ -185,21 +213,22 @@ export function drawLives(ctx, state) {
 
 export function drawObstacles(ctx, state) {
   for (const o of state.obstacles) {
+    const x = bx(o);
     if (o.type === 'bee' || o.type === 'beeLow') {
       const frame = Math.floor(state.time * 12) % 2 ? 'up' : 'down';
-      drawSprite(ctx, `bee.${frame}`, BEE[frame], BEE_PALETTE, o.x, o.y);
+      drawSprite(ctx, `bee.${frame}`, BEE[frame], BEE_PALETTE, x, o.y);
     } else if (o.type === 'cactusPair') {
-      drawSprite(ctx, 'cactus', OBSTACLES.cactus, OBSTACLE_PALETTE, o.x, o.y);
-      drawSprite(ctx, 'cactus', OBSTACLES.cactus, OBSTACLE_PALETTE, o.x + 12, o.y);
+      drawSprite(ctx, 'cactus', OBSTACLES.cactus, OBSTACLE_PALETTE, x, o.y);
+      drawSprite(ctx, 'cactus', OBSTACLES.cactus, OBSTACLE_PALETTE, x + 12, o.y);
     } else if (o.type === 'cactusTrio') {
-      for (let i = 0; i < 3; i++) drawSprite(ctx, 'cactus', OBSTACLES.cactus, OBSTACLE_PALETTE, o.x + i * 12, o.y);
+      for (let i = 0; i < 3; i++) drawSprite(ctx, 'cactus', OBSTACLES.cactus, OBSTACLE_PALETTE, x + i * 12, o.y);
     } else if (o.type === 'jelly') {
       // A little shadow shows where the jelly will land.
       const air = GROUND_Y - o.h - o.y;
-      px(ctx, '#e7b98a', snap(o.x + 2 + air / 8), GROUND_Y - 1, Math.max(2, 6 - air / 4), 1);
-      drawSprite(ctx, 'jelly', OBSTACLES.jelly, OBSTACLE_PALETTE, o.x, o.y);
+      px(ctx, '#e7b98a', snap(x + 2 + air / 8), GROUND_Y - 1, Math.max(2, 6 - air / 4), 1);
+      drawSprite(ctx, 'jelly', OBSTACLES.jelly, OBSTACLE_PALETTE, x, o.y);
     } else {
-      drawSprite(ctx, o.type, OBSTACLES[o.type], OBSTACLE_PALETTE, o.x, o.y);
+      drawSprite(ctx, o.type, OBSTACLES[o.type], OBSTACLE_PALETTE, x, o.y);
     }
   }
 }
@@ -222,20 +251,20 @@ export function drawBerry(ctx, state) {
   // Squash on landing, stretch on take-off, anchored at her feet.
   const s = p.squash ?? 0;
   const w = snap(PLAYER_W * (1 + 0.22 * s)), h = snap(PLAYER_H * (1 - 0.22 * s));
-  ctx.drawImage(img, snap(p.x + (PLAYER_W - w) / 2), snap(p.y + PLAYER_H - h), w, h);
+  ctx.drawImage(img, snap(p.x + (PLAYER_W - w) / 2), snap(playerY(p) + PLAYER_H - h), w, h);
 }
 
 export function drawCoins(ctx, state) {
   const img = spriteCanvas('coin', COIN, COIN_PALETTE);
   // A gentle 1 px bob so coins feel alive.
   const bob = Math.floor(state.distance / 10) % 2;
-  for (const c of state.coinItems) ctx.drawImage(img, snap(c.x), snap(c.y) - bob);
+  for (const c of state.coinItems) ctx.drawImage(img, snap(c.x - SH), snap(c.y) - bob);
 }
 
 export function drawPowerItems(ctx, state) {
   const bob = Math.floor(state.distance / 14) % 2;
   for (const it of state.powerItems) {
-    drawSprite(ctx, `power.${it.kind}`, POWERS[it.kind], POWER_PALETTE, it.x, it.y - bob);
+    drawSprite(ctx, `power.${it.kind}`, POWERS[it.kind], POWER_PALETTE, it.x - SH, it.y - bob);
   }
 }
 
@@ -244,7 +273,7 @@ export function drawShield(ctx, state) {
   if (state.power.shield <= 0) return;
   if (state.power.shield < 2 && Math.floor(state.power.shield * 8) % 2 === 0) return;
   const p = state.player;
-  const cx = snap(p.x + PLAYER_W / 2), cy = snap(p.y + PLAYER_H / 2);
+  const cx = snap(p.x + PLAYER_W / 2), cy = snap(playerY(p) + PLAYER_H / 2);
   const r = 12;
   ctx.fillStyle = '#7fc8f0';
   for (let a = 0; a < 48; a++) {
@@ -274,7 +303,7 @@ export function drawCardItems(ctx, state) {
   const bob = Math.floor(state.distance / 12) % 2;
   const glint = Math.floor(state.time * 6) % 4 === 0;
   for (const c of state.cardItems) {
-    const x = snap(c.x), y = snap(c.y) - bob;
+    const x = snap(c.x - SH), y = snap(c.y) - bob;
     ctx.drawImage(img, x, y);
     if (glint) px(ctx, '#ffffff', x + 9, y - 2, 1, 3), px(ctx, '#ffffff', x + 8, y - 1, 3, 1);
   }
@@ -309,9 +338,11 @@ function drawParticles(ctx, fx) {
 }
 
 // k is the number of backing pixels per logical pixel.
-export function render(ctx, state, fx = null, k = 1, ghostList = []) {
+export function render(ctx, state, fx = null, k = 1, ghostList = [], lead = 0) {
   W = state.viewW;
   K = k;
+  LEAD = state.mode === 'playing' ? lead : 0;
+  SH = state.speed * LEAD;
   ctx.setTransform(K, 0, 0, K, 0, 0);
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, W, VIEW_H);

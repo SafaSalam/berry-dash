@@ -120,9 +120,18 @@ function fit() {
   if (canvas.height !== VIEW_H * backing) canvas.height = VIEW_H * backing;
   canvas.style.width = `${Math.round(w * scale)}px`;
   canvas.style.height = `${Math.round(VIEW_H * scale)}px`;
-  const top = (vh - VIEW_H * scale) / 2;
+  // On tall screens (phones held upright) the game sits a little high, which
+  // leaves room for the menu in the sand below it.
+  const free = Math.max(0, vh - VIEW_H * scale);
+  const tall = free > 260 && vh > vw;
+  const top = Math.round(tall ? free * 0.3 : free / 2);
+  screen.style.marginTop = `${top}px`;
   stageEl.style.setProperty('--ground', `${Math.round(top + GROUND_Y * scale)}px`);
   stageEl.style.setProperty('--hud-size', `${Math.max(12, Math.round(scale * 5))}px`);
+  // --u is one game pixel in screen px, so page overlays line up with the
+  // canvas art.
+  stageEl.style.setProperty('--u', `${scale}px`);
+  stageEl.classList.toggle('tall', tall);
 }
 window.addEventListener('resize', fit);
 fit();
@@ -222,7 +231,7 @@ function runCountdown() {
 let standingsAt = 0;
 function updateStandings() {
   const show = Boolean(mp.raceId) && (state.mode === 'playing' || state.mode === 'over' || state.mode === 'paused');
-  standingsEl.hidden = !show;
+  setHidden(standingsEl, !show);
   if (!show || performance.now() - standingsAt < 250) return;
   standingsAt = performance.now();
   standingsEl.replaceChildren(...mp.standings().slice(0, 5).map((s) => {
@@ -452,20 +461,31 @@ fullBtn.addEventListener('click', toggleFullscreen);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(state); });
 window.addEventListener('blur', () => pause(state));
 
+// Only touch the page when something changed: writing the same text every
+// frame still makes the browser redo layout, which costs smoothness.
+function setText(el, text) {
+  if (el.textContent !== text) el.textContent = text;
+}
+function setHidden(el, hidden) {
+  if (el.hidden !== hidden) el.hidden = hidden;
+}
 function showMessage(title, prompt) {
-  messageEl.hidden = false;
-  titleEl.textContent = title;
-  promptEl.textContent = prompt;
-  promptEl.classList.toggle('still', prompt.includes('\n'));
+  setHidden(messageEl, false);
+  setText(titleEl, title);
+  setText(promptEl, prompt);
+  if (promptEl.classList.contains('still') !== prompt.includes('\n')) promptEl.classList.toggle('still');
 }
 
+// Phones and tablets are told to tap; keyboards to press space.
+const PRESS = window.matchMedia?.('(hover: none) and (pointer: coarse)').matches ? 'TAP' : 'PRESS SPACE';
 function updateHud() {
-  document.body.classList.toggle('playing', state.mode === 'playing');
+  const playing = state.mode === 'playing';
+  if (document.body.classList.contains('playing') !== playing) document.body.classList.toggle('playing', playing);
   const s = score(state);
   if (s > hiScore) hiScore = s;
-  scoreEl.textContent = pad(s);
-  hiEl.textContent = `HI ${pad(hiScore)}`;
-  coinsEl.textContent = String(state.coins).padStart(3, '0');
+  setText(scoreEl, pad(s));
+  setText(hiEl, `HI ${pad(hiScore)}`);
+  setText(coinsEl, String(state.coins).padStart(3, '0'));
   const m = multiplier(state);
   if (m !== shownCombo) {
     shownCombo = m;
@@ -477,8 +497,8 @@ function updateHud() {
     comboEl.style.animation = '';
   }
   if (countdown) showMessage('GET READY', 'THE RACE IS ABOUT TO START');
-  else if (state.mode === 'ready') showMessage('BERRY DASH', 'PRESS SPACE TO HOP');
-  else if (state.mode === 'paused') showMessage('PAUSED', 'PRESS SPACE OR P TO KEEP GOING');
+  else if (state.mode === 'ready') showMessage('BERRY DASH', `${PRESS} TO HOP`);
+  else if (state.mode === 'paused') showMessage('PAUSED', `${PRESS} TO KEEP GOING`);
   else if (state.mode === 'over') {
     const rank = lastRank && lastRank <= 10 ? ` · RANK #${lastRank}` : '';
     const table = mp.raceId ? mp.standings() : [];
@@ -486,12 +506,12 @@ function updateHud() {
     if (place && table.length > 1) {
       const waiting = table.some((t) => t.alive) ? ' (still racing…)' : '';
       const still = table.some((t) => t.alive);
-      showMessage(place === 1 ? (still ? 'IN THE LEAD!' : 'YOU WIN!') : 'OOPS!', `RACE PLACE ${place} OF ${table.length}${waiting}\nSCORE ${pad(s)}${rank}\n${saveNote}\nPRESS SPACE TO PLAY AGAIN`);
+      showMessage(place === 1 ? (still ? 'IN THE LEAD!' : 'YOU WIN!') : 'OOPS!', `RACE PLACE ${place} OF ${table.length}${waiting}\nSCORE ${pad(s)}${rank}\n${saveNote}\n${PRESS} TO PLAY AGAIN`);
       return;
     }
-    showMessage('OOPS!', `SCORE ${pad(s)}${rank}\n${saveNote}\nPRESS SPACE TO TRY AGAIN`);
+    showMessage('OOPS!', `SCORE ${pad(s)}${rank}\n${saveNote}\n${PRESS} TO TRY AGAIN`);
   }
-  else messageEl.hidden = true;
+  else setHidden(messageEl, true);
 }
 
 function gotCard(id) {
@@ -551,7 +571,7 @@ function frame(now) {
   updateFx(fx, dt, state.mode === 'playing' ? state.speed : 0);
   updateHud();
   updateStandings();
-  render(ctx, state, fx, backing, mp.tick(dt));
+  render(ctx, state, fx, backing, mp.tick(dt), acc);
   matchBackdrop();
   requestAnimationFrame(frame);
 }
