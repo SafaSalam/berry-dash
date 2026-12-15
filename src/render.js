@@ -113,7 +113,9 @@ function drawSunAndMoon(ctx, lk, time) {
     const my = Math.round(100 - n * 76);
     disc(ctx, NIGHT_SCENE.sun, cx - 16, my, 7);
     disc(ctx, NIGHT_SCENE.sunCore, cx - 17, my - 1, 4);
-    disc(ctx, lk.bands[1], cx - 12, my - 3, 6); // a bite out of it: a crescent
+    // A bite out of it makes a crescent: painted in the sky colour behind it.
+    const band = lk.bands[Math.max(0, Math.min(lk.bands.length - 1, Math.floor((my - 3) / 13)))];
+    disc(ctx, band, cx - 12, my - 3, 6);
   }
 }
 
