@@ -120,9 +120,18 @@ function fit() {
   if (canvas.height !== VIEW_H * backing) canvas.height = VIEW_H * backing;
   canvas.style.width = `${Math.round(w * scale)}px`;
   canvas.style.height = `${Math.round(VIEW_H * scale)}px`;
-  const top = (vh - VIEW_H * scale) / 2;
+  // On tall screens (phones held upright) the game sits a little high, which
+  // leaves room for the menu in the sand below it.
+  const free = Math.max(0, vh - VIEW_H * scale);
+  const tall = free > 260 && vh > vw;
+  const top = Math.round(tall ? free * 0.3 : free / 2);
+  screen.style.marginTop = `${top}px`;
   stageEl.style.setProperty('--ground', `${Math.round(top + GROUND_Y * scale)}px`);
   stageEl.style.setProperty('--hud-size', `${Math.max(12, Math.round(scale * 5))}px`);
+  // --u is one game pixel in screen px, so page overlays line up with the
+  // canvas art.
+  stageEl.style.setProperty('--u', `${scale}px`);
+  stageEl.classList.toggle('tall', tall);
 }
 window.addEventListener('resize', fit);
 fit();
@@ -467,6 +476,8 @@ function showMessage(title, prompt) {
   if (promptEl.classList.contains('still') !== prompt.includes('\n')) promptEl.classList.toggle('still');
 }
 
+// Phones and tablets are told to tap; keyboards to press space.
+const PRESS = window.matchMedia?.('(hover: none) and (pointer: coarse)').matches ? 'TAP' : 'PRESS SPACE';
 function updateHud() {
   const playing = state.mode === 'playing';
   if (document.body.classList.contains('playing') !== playing) document.body.classList.toggle('playing', playing);
@@ -486,8 +497,8 @@ function updateHud() {
     comboEl.style.animation = '';
   }
   if (countdown) showMessage('GET READY', 'THE RACE IS ABOUT TO START');
-  else if (state.mode === 'ready') showMessage('BERRY DASH', 'PRESS SPACE TO HOP');
-  else if (state.mode === 'paused') showMessage('PAUSED', 'PRESS SPACE OR P TO KEEP GOING');
+  else if (state.mode === 'ready') showMessage('BERRY DASH', `${PRESS} TO HOP`);
+  else if (state.mode === 'paused') showMessage('PAUSED', `${PRESS} TO KEEP GOING`);
   else if (state.mode === 'over') {
     const rank = lastRank && lastRank <= 10 ? ` · RANK #${lastRank}` : '';
     const table = mp.raceId ? mp.standings() : [];
@@ -495,10 +506,10 @@ function updateHud() {
     if (place && table.length > 1) {
       const waiting = table.some((t) => t.alive) ? ' (still racing…)' : '';
       const still = table.some((t) => t.alive);
-      showMessage(place === 1 ? (still ? 'IN THE LEAD!' : 'YOU WIN!') : 'OOPS!', `RACE PLACE ${place} OF ${table.length}${waiting}\nSCORE ${pad(s)}${rank}\n${saveNote}\nPRESS SPACE TO PLAY AGAIN`);
+      showMessage(place === 1 ? (still ? 'IN THE LEAD!' : 'YOU WIN!') : 'OOPS!', `RACE PLACE ${place} OF ${table.length}${waiting}\nSCORE ${pad(s)}${rank}\n${saveNote}\n${PRESS} TO PLAY AGAIN`);
       return;
     }
-    showMessage('OOPS!', `SCORE ${pad(s)}${rank}\n${saveNote}\nPRESS SPACE TO TRY AGAIN`);
+    showMessage('OOPS!', `SCORE ${pad(s)}${rank}\n${saveNote}\n${PRESS} TO TRY AGAIN`);
   }
   else setHidden(messageEl, true);
 }
