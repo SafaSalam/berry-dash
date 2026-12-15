@@ -222,7 +222,7 @@ function runCountdown() {
 let standingsAt = 0;
 function updateStandings() {
   const show = Boolean(mp.raceId) && (state.mode === 'playing' || state.mode === 'over' || state.mode === 'paused');
-  standingsEl.hidden = !show;
+  setHidden(standingsEl, !show);
   if (!show || performance.now() - standingsAt < 250) return;
   standingsAt = performance.now();
   standingsEl.replaceChildren(...mp.standings().slice(0, 5).map((s) => {
@@ -452,20 +452,29 @@ fullBtn.addEventListener('click', toggleFullscreen);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(state); });
 window.addEventListener('blur', () => pause(state));
 
+// Only touch the page when something changed: writing the same text every
+// frame still makes the browser redo layout, which costs smoothness.
+function setText(el, text) {
+  if (el.textContent !== text) el.textContent = text;
+}
+function setHidden(el, hidden) {
+  if (el.hidden !== hidden) el.hidden = hidden;
+}
 function showMessage(title, prompt) {
-  messageEl.hidden = false;
-  titleEl.textContent = title;
-  promptEl.textContent = prompt;
-  promptEl.classList.toggle('still', prompt.includes('\n'));
+  setHidden(messageEl, false);
+  setText(titleEl, title);
+  setText(promptEl, prompt);
+  if (promptEl.classList.contains('still') !== prompt.includes('\n')) promptEl.classList.toggle('still');
 }
 
 function updateHud() {
-  document.body.classList.toggle('playing', state.mode === 'playing');
+  const playing = state.mode === 'playing';
+  if (document.body.classList.contains('playing') !== playing) document.body.classList.toggle('playing', playing);
   const s = score(state);
   if (s > hiScore) hiScore = s;
-  scoreEl.textContent = pad(s);
-  hiEl.textContent = `HI ${pad(hiScore)}`;
-  coinsEl.textContent = String(state.coins).padStart(3, '0');
+  setText(scoreEl, pad(s));
+  setText(hiEl, `HI ${pad(hiScore)}`);
+  setText(coinsEl, String(state.coins).padStart(3, '0'));
   const m = multiplier(state);
   if (m !== shownCombo) {
     shownCombo = m;
@@ -491,7 +500,7 @@ function updateHud() {
     }
     showMessage('OOPS!', `SCORE ${pad(s)}${rank}\n${saveNote}\nPRESS SPACE TO TRY AGAIN`);
   }
-  else messageEl.hidden = true;
+  else setHidden(messageEl, true);
 }
 
 function gotCard(id) {
@@ -551,7 +560,7 @@ function frame(now) {
   updateFx(fx, dt, state.mode === 'playing' ? state.speed : 0);
   updateHud();
   updateStandings();
-  render(ctx, state, fx, backing, mp.tick(dt));
+  render(ctx, state, fx, backing, mp.tick(dt), acc);
   matchBackdrop();
   requestAnimationFrame(frame);
 }
