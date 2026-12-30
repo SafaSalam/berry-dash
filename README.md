@@ -1,7 +1,19 @@
 # Berry Dash 🍓
 
+[![Play](https://img.shields.io/badge/Play-2EA44F)](https://mochi-run-amber.vercel.app)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)
+![HTML Canvas](https://img.shields.io/badge/HTML%20Canvas-E34F26?logo=html5&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-5FA04E?logo=nodedotjs&logoColor=white)
+
 A cute pixel-art endless runner. Help Berry, a round pink dino, hop over candy
 mushrooms and flowering cacti in the pastel **Strawberry Milk** world.
+
+![Berry running towards a candy mushroom and a row of coins](docs/screenshots/run.png)
+
+| Title screen | Skin shop |
+| --- | --- |
+| ![Title screen](docs/screenshots/title.png) | ![Skin shop](docs/screenshots/skins.png) |
 
 ## How to play
 
