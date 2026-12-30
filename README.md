@@ -9,6 +9,12 @@
 A cute pixel-art endless runner. Help Berry, a round pink dino, hop over candy
 mushrooms and flowering cacti in the pastel **Strawberry Milk** world.
 
+![Berry running towards a candy mushroom and a row of coins](docs/screenshots/run.png)
+
+| Title screen | Skin shop |
+| --- | --- |
+| ![Title screen](docs/screenshots/title.png) | ![Skin shop](docs/screenshots/skins.png) |
+
 ## How to play
 
 | Action | Keys |
